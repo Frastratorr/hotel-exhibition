@@ -26,6 +26,8 @@ export default function CorridorDoors() {
   const selectedDoorRef = useRef<string | null>(null);
   const openedDoorsRef = useRef(openedDoors);
   const doorRefs = useRef<Record<string, THREE.Group | null>>({});
+  const promptRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const promptScales = useRef<Record<string, number>>({});
 
   const outlineGeometry = useMemo(
     () =>
@@ -37,6 +39,15 @@ export default function CorridorDoors() {
 
   useEffect(() => {
     openedDoorsRef.current = openedDoors;
+
+    window.dispatchEvent(
+      new CustomEvent("hotel-door-state", {
+        detail: {
+          id: "1-0",
+          open: openedDoors["1-0"] ?? false,
+        },
+      })
+    );
   }, [openedDoors]);
 
   useEffect(() => {
@@ -61,7 +72,7 @@ export default function CorridorDoors() {
 
   useFrame((_, delta) => {
     let closestId: string | null = null;
-    let closestDistance = 1.45;
+    let closestDistance = 1.8;
 
     [-1, 1].forEach((side) => {
       positions.forEach((position) => {
@@ -91,6 +102,28 @@ export default function CorridorDoors() {
             6,
             delta
           );
+        }
+
+        const prompt = promptRefs.current[id];
+
+        if (prompt) {
+          const targetScale =
+            selectedDoorRef.current === id
+              ? THREE.MathUtils.clamp(1.8 - distance * 0.45, 0.65, 1)
+              : 0;
+
+          const currentScale = promptScales.current[id] ?? 0;
+
+          const nextScale = THREE.MathUtils.damp(
+            currentScale,
+            targetScale,
+            10,
+            delta
+          );
+
+          promptScales.current[id] = nextScale;
+          prompt.style.transform = `scale(${nextScale})`;
+          prompt.style.opacity = String(nextScale);
         }
       });
     });
@@ -136,9 +169,7 @@ export default function CorridorDoors() {
                     <meshStandardMaterial color={frame.color} roughness={0.5} />
                   </mesh>
 
-                  <mesh
-                    position={[ -side * 0.1, height + 0.14, 0]}
-                  >
+                  <mesh position={[-side * 0.1, height + 0.14, 0]}>
                     <boxGeometry args={[frame.width, frame.width, doorWidth + 0.29]} />
                     <meshStandardMaterial color={frame.color} roughness={0.5} />
                   </mesh>
@@ -165,11 +196,7 @@ export default function CorridorDoors() {
                     {panels.positions.map((y) => (
                       <mesh
                         key={y}
-                        position={[
-                          -side * 0.075,
-                          y,
-                          doorWidth / 2,
-                        ]}
+                        position={[-side * 0.075, y, doorWidth / 2]}
                       >
                         <boxGeometry args={[0.035, panels.height, panels.width]} />
                         <meshStandardMaterial
@@ -213,29 +240,38 @@ export default function CorridorDoors() {
                   </group>
                 </group>
 
-                {isSelected && (
-                  <Html
-                    position={[doorX - side * 0.3, 2.05, position]}
-                    center
-                    distanceFactor={5}
-                    style={{ pointerEvents: "none" }}
+                <Html
+                  position={[doorX - side * 0.3, 2.05, position]}
+                  center
+                  distanceFactor={5}
+                  style={{
+                    pointerEvents: "none",
+                    width: "max-content",
+                  }}
+                >
+                  <div
+                    ref={(element) => {
+                      promptRefs.current[id] = element;
+                    }}
+                    style={{
+                      padding: "7px 11px",
+                      background: "rgba(15, 12, 10, 0.88)",
+                      border: "1px solid rgba(255,255,255,0.65)",
+                      borderRadius: "2px",
+                      color: "#fff",
+                      fontSize: "9px",
+                      letterSpacing: "1.5px",
+                      whiteSpace: "nowrap",
+                      fontFamily: "Arial, sans-serif",
+                      opacity: 0,
+                      transform: "scale(0)",
+                      transformOrigin: "center center",
+                      willChange: "transform, opacity",
+                    }}
                   >
-                    <div
-                      style={{
-                        padding: "9px 15px",
-                        background: "rgba(15, 12, 10, 0.88)",
-                        border: "1px solid rgba(255,255,255,0.65)",
-                        color: "#fff",
-                        fontSize: "11px",
-                        letterSpacing: "2px",
-                        whiteSpace: "nowrap",
-                        fontFamily: "Arial, sans-serif",
-                      }}
-                    >
-                      PRESS E TO {isOpen ? "CLOSE" : "OPEN"}
-                    </div>
-                  </Html>
-                )}
+                    PRESS E TO {isOpen ? "CLOSE" : "OPEN"}
+                  </div>
+                </Html>
               </group>
             );
           })}
