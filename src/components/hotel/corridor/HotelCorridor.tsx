@@ -5,6 +5,7 @@ import WallPanels from "./WallPanels";
 import WallSconces from "./WallSconces";
 import CeilingDetails from "./CeilingDetails";
 import CorridorCarpet from "./CorridorCarpet";
+import SceneArchiveDoor from "./SceneArchiveDoor";
 
 export default function HotelCorridor() {
   return (
@@ -13,6 +14,7 @@ export default function HotelCorridor() {
       <CorridorCarpet />
       <WallPanels />
       <CorridorDoors />
+      <SceneArchiveDoor />
       <WallSconces />
       <CeilingDetails />
     </group>

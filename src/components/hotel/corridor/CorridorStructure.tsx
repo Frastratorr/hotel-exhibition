@@ -10,6 +10,12 @@ export default function CorridorStructure() {
   const segmentLength = (length - openingWidth) / 2;
   const segmentOffset = (length + openingWidth) / 4;
 
+  const archiveWidth = 2;
+  const archiveHeight = 3;
+  const archiveWallZ = -length / 2 + 0.1;
+  const archiveWallThickness = 0.2;
+  const sideWidth = (width - archiveWidth) / 2;
+
   return (
     <group>
       <mesh position={[0, -0.1, 0]} receiveShadow>
@@ -70,8 +76,39 @@ export default function CorridorStructure() {
         />
       </mesh>
 
-      <mesh position={[0, wallHeight / 2, -length / 2 + 0.1]}>
-        <boxGeometry args={[width, wallHeight, 0.2]} />
+      {[-1, 1].map((side) => (
+        <mesh
+          key={side}
+          position={[
+            side * (archiveWidth / 2 + sideWidth / 2),
+            wallHeight / 2,
+            archiveWallZ,
+          ]}
+        >
+          <boxGeometry
+            args={[sideWidth, wallHeight, archiveWallThickness]}
+          />
+          <meshStandardMaterial
+            color={CORRIDOR_CONFIG.materials.endWall}
+            roughness={0.85}
+          />
+        </mesh>
+      ))}
+
+      <mesh
+        position={[
+          0,
+          archiveHeight + (wallHeight - archiveHeight) / 2,
+          archiveWallZ,
+        ]}
+      >
+        <boxGeometry
+          args={[
+            archiveWidth,
+            wallHeight - archiveHeight,
+            archiveWallThickness,
+          ]}
+        />
         <meshStandardMaterial
           color={CORRIDOR_CONFIG.materials.endWall}
           roughness={0.85}
