@@ -149,7 +149,7 @@ export default function CorridorDoors() {
                 <group position={[doorX, 0, position]}>
                   <mesh
                     position={[
-                      -side * 0.1,
+                      -side * 0.01,
                       height / 2,
                       -doorWidth / 2 - 0.085,
                     ]}
@@ -160,7 +160,7 @@ export default function CorridorDoors() {
 
                   <mesh
                     position={[
-                      -side * 0.1,
+                      -side * 0.01,
                       height / 2,
                       doorWidth / 2 + 0.085,
                     ]}
@@ -169,12 +169,12 @@ export default function CorridorDoors() {
                     <meshStandardMaterial color={frame.color} roughness={0.5} />
                   </mesh>
 
-                  <mesh position={[-side * 0.1, height + 0.14, 0]}>
+                  <mesh position={[-side * 0.01, height + 0.14, 0]}>
                     <boxGeometry args={[frame.width, frame.width, doorWidth + 0.29]} />
                     <meshStandardMaterial color={frame.color} roughness={0.5} />
                   </mesh>
 
-                  <mesh position={[-side * 0.1, -0.04, 0]}>
+                  <mesh position={[-side * 0.01, -0.04, 0]}>
                     <boxGeometry args={[frame.width, frame.width, doorWidth + 0.29]} />
                     <meshStandardMaterial color={frame.color} roughness={0.5} />
                   </mesh>
