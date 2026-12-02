@@ -7,7 +7,7 @@ import { RigidBody } from "@react-three/rapier";
 import * as THREE from "three";
 
 export default function Room() {
-  const { scene } = useGLTF("/models/room.glb");
+  const { scene } = useGLTF("/models/Room.glb");
 
   const model = useMemo(() => {
     const clone = scene.clone(true);
@@ -47,4 +47,4 @@ export default function Room() {
   );
 }
 
-useGLTF.preload("/models/room.glb");
+useGLTF.preload("/models/Room.glb");
