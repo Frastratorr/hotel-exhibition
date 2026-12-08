@@ -1,0 +1,625 @@
+
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import Cropper from "react-easy-crop";
+import { signOut, useSession } from "next-auth/react";
+import styles from "./profile.module.css";
+
+type User = {
+  id: string;
+  name: string | null;
+  email: string;
+  image: string | null;
+  createdAt: string;
+};
+
+type CropArea = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+export default function ProfilePage() {
+  const router = useRouter();
+  const { update } = useSession();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  const [cropImage, setCropImage] = useState<string | null>(null);
+  const [crop, setCrop] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [croppedAreaPixels, setCroppedAreaPixels] =
+    useState<CropArea | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadProfile() {
+      try {
+        const response = await fetch("/api/me", {
+          cache: "no-store",
+        });
+
+        if (response.status === 401) {
+          router.replace("/login");
+          return;
+        }
+
+        if (!response.ok) {
+          throw new Error("Failed to load profile");
+        }
+
+        const data = await response.json();
+
+        if (active) {
+          setUser(data.user);
+          setName(data.user.name || "");
+        }
+      } catch {
+        if (active) {
+          setUser(null);
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadProfile();
+
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
+  const onCropComplete = useCallback(
+    (_: CropArea, croppedArea: CropArea) => {
+      setCroppedAreaPixels(croppedArea);
+    },
+    []
+  );
+
+  async function handleAvatarSelection(
+    event: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    setError("");
+    setSuccess("");
+
+    if (file.size === 0 || file.size > 12 * 1024 * 1024) {
+      setError("Image must be smaller than 12 MB.");
+      event.target.value = "";
+      return;
+    }
+
+    setUploadingAvatar(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("mode", "prepare");
+      formData.append("avatar", file);
+
+      const response = await fetch("/api/me/avatar", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to process image.");
+      }
+
+      setCropImage(data.preview);
+      setCrop({ x: 0, y: 0 });
+      setZoom(1);
+      setCroppedAreaPixels(null);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to process image."
+      );
+    } finally {
+      setUploadingAvatar(false);
+      event.target.value = "";
+    }
+  }
+
+  async function saveAvatar() {
+    if (!cropImage || !croppedAreaPixels) {
+      setError("Please select an area of the image.");
+      return;
+    }
+
+    setError("");
+    setSuccess("");
+    setUploadingAvatar(true);
+
+    try {
+      const response = await fetch("/api/me/avatar", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          image: cropImage,
+          crop: croppedAreaPixels,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to save avatar.");
+      }
+
+      setUser(data.user);
+      setCropImage(null);
+
+      await update();
+
+      window.dispatchEvent(
+        new CustomEvent("profile-updated", {
+          detail: data.user,
+        })
+      );
+
+      setSuccess("Your avatar has been updated.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to save avatar."
+      );
+    } finally {
+      setUploadingAvatar(false);
+    }
+  }
+
+  async function saveName() {
+    setError("");
+    setSuccess("");
+
+    const trimmedName = name.trim();
+
+    if (trimmedName.length < 2 || trimmedName.length > 40) {
+      setError("Name must contain between 2 and 40 characters.");
+      return;
+    }
+
+    if (trimmedName === user?.name) {
+      setEditing(false);
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      const response = await fetch("/api/me", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: trimmedName,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to update name.");
+      }
+
+      setUser(data.user);
+      setName(data.user.name || "");
+
+      await update();
+
+      window.dispatchEvent(
+        new CustomEvent("profile-updated", {
+          detail: data.user,
+        })
+      );
+
+      setEditing(false);
+      setSuccess("Your name has been updated.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong."
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function cancelEditing() {
+    setName(user?.name || "");
+    setEditing(false);
+    setError("");
+    setSuccess("");
+  }
+
+  function closeCropper() {
+    if (uploadingAvatar) return;
+
+    setCropImage(null);
+    setCrop({ x: 0, y: 0 });
+    setZoom(1);
+    setCroppedAreaPixels(null);
+  }
+
+  const registrationDate = user
+    ? new Date(user.createdAt).toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "long",
+        year: "numeric",
+      })
+    : "";
+
+  if (loading) {
+    return (
+      <main className={styles.page}>
+        <p className={styles.loading}>LOADING PROFILE...</p>
+      </main>
+    );
+  }
+
+  if (!user) {
+    return (
+      <main className={styles.page}>
+        <p className={styles.error}>Unable to load profile.</p>
+        <Link href="/login" className={styles.backLink}>
+          RETURN TO SIGN IN
+        </Link>
+      </main>
+    );
+  }
+
+  return (
+    <main className={styles.page}>
+      <div className={styles.background} />
+
+      <Link href="/" className={styles.brand}>
+        <span className={styles.brandMark}>H</span>
+        <span>HOTEL EXHIBITION</span>
+      </Link>
+
+      <div className={styles.container}>
+        <div className={styles.heading}>
+          <span className={styles.eyebrow}>YOUR PERSONAL SPACE</span>
+          <h1>My Profile</h1>
+          <p>Manage your identity and exhibition activity.</p>
+        </div>
+
+        <section className={styles.profileCard}>
+          <div className={styles.avatar}>
+            {user.image ? (
+              <img src={user.image} alt="Profile avatar" />
+            ) : (
+              <span>
+                {(user.name || user.email).charAt(0).toUpperCase()}
+              </span>
+            )}
+          </div>
+
+          <div className={styles.identity}>
+            <span className={styles.label}>ACCOUNT HOLDER</span>
+            <h2>{user.name || "Unnamed User"}</h2>
+            <p>{user.email}</p>
+          </div>
+
+          <span className={styles.status}>ACTIVE ACCOUNT</span>
+
+          <div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleAvatarSelection}
+              disabled={uploadingAvatar}
+              hidden
+            />
+
+            <button
+              type="button"
+              className={styles.editButton}
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploadingAvatar}
+            >
+              {uploadingAvatar ? "PROCESSING..." : "CHANGE AVATAR"}
+            </button>
+          </div>
+        </section>
+
+        <section className={styles.details}>
+          <div className={styles.sectionHeading}>
+            <span className={styles.eyebrow}>ACCOUNT DETAILS</span>
+            <span className={styles.line} />
+          </div>
+
+          <div className={styles.detailGrid}>
+            <div className={styles.detailItem}>
+              <span>FULL NAME</span>
+
+              {editing ? (
+                <input
+                  className={styles.nameInput}
+                  type="text"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  maxLength={40}
+                  autoFocus
+                  disabled={saving}
+                />
+              ) : (
+                <strong>{user.name || "Not provided"}</strong>
+              )}
+            </div>
+
+            <div className={styles.detailItem}>
+              <span>EMAIL ADDRESS</span>
+              <strong>{user.email}</strong>
+            </div>
+
+            <div className={styles.detailItem}>
+              <span>MEMBER SINCE</span>
+              <strong>{registrationDate}</strong>
+            </div>
+
+            <div className={styles.detailItem}>
+              <span>ACCOUNT ID</span>
+              <strong>{user.id}</strong>
+            </div>
+          </div>
+
+          {editing ? (
+            <div className={styles.editActions}>
+              <button
+                type="button"
+                className={styles.saveButton}
+                onClick={saveName}
+                disabled={saving}
+              >
+                {saving ? "SAVING..." : "SAVE CHANGES"}
+              </button>
+
+              <button
+                type="button"
+                className={styles.cancelButton}
+                onClick={cancelEditing}
+                disabled={saving}
+              >
+                CANCEL
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className={styles.editButton}
+              onClick={() => {
+                setName(user.name || "");
+                setEditing(true);
+                setError("");
+                setSuccess("");
+              }}
+            >
+              EDIT PROFILE
+            </button>
+          )}
+
+          {error && <p className={styles.formError}>{error}</p>}
+          {success && <p className={styles.formSuccess}>{success}</p>}
+        </section>
+
+        <section className={styles.activity}>
+          <div>
+            <span className={styles.eyebrow}>YOUR COLLECTION</span>
+            <h2>My Exhibitions</h2>
+            <p>Your published and saved exhibitions will appear here.</p>
+          </div>
+
+          <span className={styles.comingSoon}>COMING SOON</span>
+        </section>
+
+        <div className={styles.actions}>
+          <Link href="/" className={styles.backLink}>
+            BACK TO HOTEL
+          </Link>
+
+          <button
+            className={styles.signOut}
+            onClick={() => signOut({ callbackUrl: "/" })}
+          >
+            SIGN OUT
+          </button>
+        </div>
+      </div>
+
+      <span className={styles.bottom}>
+        HOTEL EXHIBITION — MEMBER AREA
+      </span>
+
+      {cropImage && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 100,
+            display: "grid",
+            placeItems: "center",
+            padding: "20px",
+            background: "rgba(0, 0, 0, 0.82)",
+            backdropFilter: "blur(10px)",
+          }}
+        >
+          <div
+            style={{
+              width: "min(520px, 100%)",
+              padding: "30px",
+              border: "1px solid rgba(185, 146, 87, 0.4)",
+              background: "#17110d",
+              boxShadow: "0 25px 100px rgba(0,0,0,0.6)",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: "24px",
+              }}
+            >
+              <div>
+                <span className={styles.eyebrow}>IMAGE EDITOR</span>
+                <h2
+                  style={{
+                    margin: "9px 0 0",
+                    fontFamily: "Georgia, serif",
+                    fontWeight: 400,
+                    fontSize: "28px",
+                    color: "#eee5d7",
+                  }}
+                >
+                  Adjust your avatar
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={closeCropper}
+                disabled={uploadingAvatar}
+                aria-label="Close editor"
+                style={{
+                  border: "none",
+                  background: "transparent",
+                  color: "#c3a477",
+                  fontSize: "25px",
+                  cursor: "pointer",
+                }}
+              >
+                ×
+              </button>
+            </div>
+
+            <div
+              style={{
+                position: "relative",
+                width: "100%",
+                height: "340px",
+                background: "#080706",
+                overflow: "hidden",
+              }}
+            >
+              <Cropper
+                image={cropImage}
+                crop={crop}
+                zoom={zoom}
+                aspect={1}
+                cropShape="round"
+                showGrid={false}
+                onCropChange={setCrop}
+                onZoomChange={setZoom}
+                onCropComplete={onCropComplete}
+                objectFit="contain"
+                restrictPosition
+              />
+            </div>
+
+            <div style={{ marginTop: "27px" }}>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  marginBottom: "12px",
+                  color: "#b89a68",
+                  fontSize: "9px",
+                  letterSpacing: "0.18em",
+                }}
+              >
+                <span>ZOOM</span>
+                <span>{zoom.toFixed(1)}×</span>
+              </div>
+
+              <input
+                type="range"
+                min={1}
+                max={3}
+                step={0.05}
+                value={zoom}
+                onChange={(event) =>
+                  setZoom(Number(event.target.value))
+                }
+                disabled={uploadingAvatar}
+                style={{
+                  width: "100%",
+                  accentColor: "#d7b783",
+                  cursor: "pointer",
+                }}
+              />
+            </div>
+
+            <p
+              style={{
+                margin: "18px 0 24px",
+                color: "#a99b89",
+                fontSize: "11px",
+                lineHeight: 1.7,
+                textAlign: "center",
+              }}
+            >
+              Move the image to choose which part appears in your
+              profile avatar.
+            </p>
+
+            <div
+              style={{
+                display: "flex",
+                gap: "12px",
+              }}
+            >
+              <button
+                type="button"
+                className={styles.cancelButton}
+                onClick={closeCropper}
+                disabled={uploadingAvatar}
+                style={{ flex: 1 }}
+              >
+                CANCEL
+              </button>
+
+              <button
+                type="button"
+                className={styles.saveButton}
+                onClick={saveAvatar}
+                disabled={uploadingAvatar || !croppedAreaPixels}
+                style={{ flex: 1 }}
+              >
+                {uploadingAvatar ? "SAVING..." : "SAVE AVATAR"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}

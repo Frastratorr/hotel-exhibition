@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ArrowDown, ArrowRight, DoorOpen } from "lucide-react";
+import AuthControls from "../auth/AuthControls";
 
 const floors = [
   {
@@ -186,6 +187,10 @@ export default function ElevatorExperience() {
           <span className="brand-mark">H</span>
           <span>HOTEL EXHIBITION</span>
         </a>
+
+        <nav className="header-auth">
+          <AuthControls />
+        </nav>
 
         <div className="floor-indicator">
           <span className="indicator-label">CURRENT FLOOR</span>
