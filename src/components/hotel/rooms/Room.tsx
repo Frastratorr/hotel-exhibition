@@ -3,7 +3,8 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Html, useGLTF } from "@react-three/drei";
+import { Html } from "@react-three/drei";
+import { useHotelGLTF } from "@/lib/useHotelGLTF";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import * as THREE from "three";
 import { analyzeScene } from "../scene-system/SceneAnalyzer";
@@ -16,7 +17,6 @@ import {
   type RegisteredScene,
 } from "../scene-system/SceneRegistry";
 import { INITIAL_DOOR_REGISTRY } from "../scene-system/DoorRegistry";
-import { CORRIDOR_CONFIG } from "../corridor/corridor.config";
 
 type RoomProps = {
   config: RegisteredScene;
@@ -24,12 +24,17 @@ type RoomProps = {
 };
 
 export default function Room({ config, isActive }: RoomProps) {
-  const { scene } = useGLTF(config.modelUrl);
+  const { scene } = useHotelGLTF(config.modelUrl);
   const { camera } = useThree();
 
   const promptRef = useRef<HTMLDivElement | null>(null);
   const activeRef = useRef(isActive);
   const nearExitRef = useRef(false);
+
+  const cameraWorldPosition = useMemo(
+    () => new THREE.Vector3(),
+    []
+  );
 
   const result = useMemo(() => {
     const clone = scene.clone(true);
@@ -202,6 +207,15 @@ export default function Room({ config, isActive }: RoomProps) {
 
   useEffect(() => {
     activeRef.current = isActive;
+
+    if (!isActive) {
+      nearExitRef.current = false;
+
+      if (promptRef.current) {
+        promptRef.current.style.opacity = "0";
+        promptRef.current.style.transform = "scale(0.85)";
+      }
+    }
   }, [isActive]);
 
   useEffect(() => {
@@ -233,11 +247,15 @@ export default function Room({ config, isActive }: RoomProps) {
   }, [config.id, config.doorId]);
 
   useFrame(() => {
-    const dx = camera.position.x - result.exitPoint.x;
-    const dz = camera.position.z - result.exitPoint.z;
+    if (!activeRef.current) return;
+
+    camera.getWorldPosition(cameraWorldPosition);
+
+    const dx = cameraWorldPosition.x - result.exitPoint.x;
+    const dz = cameraWorldPosition.z - result.exitPoint.z;
     const distance = Math.hypot(dx, dz);
 
-    const visible = activeRef.current && distance < 2.5;
+    const visible = distance < 2.5;
 
     nearExitRef.current = visible;
 

@@ -2,11 +2,17 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { RigidBody, CapsuleCollider, useRapier } from "@react-three/rapier";
+import { PerspectiveCamera } from "@react-three/drei";
+import {
+  RigidBody,
+  CapsuleCollider,
+  useRapier,
+} from "@react-three/rapier";
 import type {
   RapierCollider,
   RapierRigidBody,
 } from "@react-three/rapier";
+import type * as THREE from "three";
 import { PLAYER_CONFIG } from "./player.config";
 import { usePlayerControls } from "./hooks/usePlayerControls";
 import { usePlayerMovement } from "./hooks/usePlayerMovement";
@@ -17,6 +23,7 @@ export default function Player() {
 
   const bodyRef = useRef<RapierRigidBody>(null);
   const colliderRef = useRef<RapierCollider>(null);
+  const cameraRef = useRef<THREE.PerspectiveCamera>(null);
 
   const controllerRef = useRef<
     ReturnType<typeof world.createCharacterController> | null
@@ -48,6 +55,7 @@ export default function Player() {
   usePlayerMovement({
     bodyRef,
     colliderRef,
+    cameraRef,
     controllerRef,
     keys,
     openedDoors,
@@ -67,6 +75,15 @@ export default function Player() {
       ]}
       enabledRotations={[false, false, false]}
     >
+      <PerspectiveCamera
+        ref={cameraRef}
+        makeDefault
+        position={[0, 1, 0]}
+        fov={75}
+        near={0.1}
+        far={100}
+      />
+
       <CapsuleCollider
         ref={colliderRef}
         args={[

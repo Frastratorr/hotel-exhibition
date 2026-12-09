@@ -67,12 +67,16 @@ export function resolvePlayerMovement(
     const doorHalfWidth = 1 - radius;
     const doorPlaneZ = -16.18;
 
+    const insideArchiveDoorway =
+      Math.abs(targetX) <= doorHalfWidth;
+
     const crossingArchiveDoor =
-      position.z <= doorPlaneZ && targetZ > doorPlaneZ;
+      position.z <= doorPlaneZ &&
+      targetZ > doorPlaneZ;
 
     if (
       crossingArchiveDoor &&
-      (!archiveDoorOpen || Math.abs(targetX) > doorHalfWidth)
+      (!archiveDoorOpen || !insideArchiveDoorway)
     ) {
       moveZ = 0;
     }
@@ -99,10 +103,6 @@ export function resolvePlayerMovement(
     };
   }
 
-  // Если игрок уже находится за боковой границей коридора,
-  // значит он находится внутри зарегистрированной комнаты.
-  // В этом случае движение ограничивается физическими
-  // коллайдерами самой комнаты, а не границами коридора.
   const isInsideRoom =
     position.x > corridor.maxX ||
     position.x < corridor.minX;
@@ -139,24 +139,31 @@ export function resolvePlayerMovement(
     maxX
   );
 
+  const insideArchiveEntrance =
+    archiveDoorOpen &&
+    Math.abs(clampedX) <= 1 - radius;
+
+  const corridorMinZ = insideArchiveEntrance
+    ? archiveThreshold - 0.2
+    : archiveThreshold;
+
   const clampedZ = THREE.MathUtils.clamp(
     targetZ,
-    corridor.minZ,
+    corridorMinZ,
     corridor.maxZ
   );
 
   moveX = clampedX - position.x;
   moveZ = clampedZ - position.z;
 
-  const crossingArchive =
-    (position.z >= archiveThreshold && targetZ < archiveThreshold) ||
-    (position.z < archiveThreshold && targetZ >= archiveThreshold);
-
   if (
-    crossingArchive &&
-    Math.abs(position.x + moveX) > 1 - radius
+    !insideArchiveEntrance &&
+    targetZ < archiveThreshold
   ) {
-    moveZ = 0;
+    moveZ = Math.max(
+      0,
+      archiveThreshold - position.z
+    );
   }
 
   return {

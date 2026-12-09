@@ -1,6 +1,5 @@
 
 import { useEffect, useRef } from "react";
-import { useThree } from "@react-three/fiber";
 import type { RapierRigidBody } from "@react-three/rapier";
 import type { RefObject } from "react";
 import type { PlayerKeys } from "./usePlayerControls";
@@ -18,8 +17,6 @@ type Props = {
 };
 
 export function usePlayerTransitions({ bodyRef, keys }: Props) {
-  const { camera } = useThree();
-
   const openedDoors = useRef<Record<string, boolean>>({});
   const archiveDoorOpen = useRef(false);
 
@@ -32,6 +29,7 @@ export function usePlayerTransitions({ bodyRef, keys }: Props) {
       backward: false,
       left: false,
       right: false,
+      interact: false,
     };
   };
 
@@ -69,13 +67,6 @@ export function usePlayerTransitions({ bodyRef, keys }: Props) {
       if (!spawn || !body) return;
 
       body.setTranslation(spawn, true);
-
-      camera.position.set(
-        spawn.x,
-        spawn.y + 1,
-        spawn.z
-      );
-
       resetKeys();
     };
 
@@ -87,13 +78,6 @@ export function usePlayerTransitions({ bodyRef, keys }: Props) {
       const spawn = PLAYER_CONFIG.interaction.returnPosition;
 
       body.setTranslation(spawn, true);
-
-      camera.position.set(
-        spawn.x,
-        spawn.y + 1,
-        spawn.z
-      );
-
       resetKeys();
 
       enteredScene.current = false;
@@ -131,7 +115,7 @@ export function usePlayerTransitions({ bodyRef, keys }: Props) {
         handleReturnToCorridor
       );
     };
-  }, [bodyRef, camera, keys]);
+  }, [bodyRef, keys]);
 
   const checkEntry = (
     current: { x: number; z: number },
@@ -158,7 +142,11 @@ export function usePlayerTransitions({ bodyRef, keys }: Props) {
         Math.abs(next.z - door.position[2]) <=
         1.55 / 2 - radius;
 
-      if (crossedDoor && insideDoorway && !enteredScene.current) {
+      if (
+        crossedDoor &&
+        insideDoorway &&
+        !enteredScene.current
+      ) {
         enteredScene.current = true;
 
         const spawnOffset = 2;
@@ -213,16 +201,7 @@ export function usePlayerTransitions({ bodyRef, keys }: Props) {
       const body = bodyRef.current;
 
       if (body) {
-        const spawn = archive.entryPosition;
-
-        body.setTranslation(spawn, true);
-
-        camera.position.set(
-          spawn.x,
-          spawn.y + 1,
-          spawn.z
-        );
-
+        body.setTranslation(archive.entryPosition, true);
         resetKeys();
       }
 
@@ -244,16 +223,7 @@ export function usePlayerTransitions({ bodyRef, keys }: Props) {
       const body = bodyRef.current;
 
       if (body) {
-        const spawn = archive.exitPosition;
-
-        body.setTranslation(spawn, true);
-
-        camera.position.set(
-          spawn.x,
-          spawn.y + 1,
-          spawn.z
-        );
-
+        body.setTranslation(archive.exitPosition, true);
         resetKeys();
       }
 

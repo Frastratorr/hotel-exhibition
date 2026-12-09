@@ -14,11 +14,7 @@ function DoorLeaf({ left }: { left: boolean }) {
     <>
       <mesh position={[centerX, 1.5, 0]}>
         <boxGeometry args={[1, 3, 0.16]} />
-        <meshStandardMaterial
-          color="#24150f"
-          roughness={0.42}
-          metalness={0.12}
-        />
+        <meshStandardMaterial color="#24150f" roughness={0.42} metalness={0.12} />
       </mesh>
 
       {[-1, 1].map((face) => (
@@ -59,10 +55,7 @@ function DoorLeaf({ left }: { left: boolean }) {
           ))}
 
           {[-1.25, -0.55, 0.55, 1.25].map((y) => (
-            <mesh
-              key={y}
-              position={[handleX, 1.5 + y, face * 0.15]}
-            >
+            <mesh key={y} position={[handleX, 1.5 + y, face * 0.15]}>
               <sphereGeometry args={[0.035, 12, 12]} />
               <meshStandardMaterial
                 color="#d9b675"
@@ -102,6 +95,8 @@ export default function SceneArchiveDoor() {
   const rightDoor = useRef<THREE.Group>(null);
   const prompt = useRef<HTMLDivElement>(null);
 
+  const cameraWorldPosition = useRef(new THREE.Vector3());
+
   const [isOpen, setIsOpen] = useState(false);
   const [isNear, setIsNear] = useState(false);
 
@@ -137,9 +132,11 @@ export default function SceneArchiveDoor() {
   }, []);
 
   useFrame((_, delta) => {
+    camera.getWorldPosition(cameraWorldPosition.current);
+
     const distance = Math.hypot(
-      camera.position.x,
-      camera.position.z + 14.9
+      cameraWorldPosition.current.x,
+      cameraWorldPosition.current.z + 14.9
     );
 
     const near = distance < 2.5;
@@ -284,7 +281,7 @@ export default function SceneArchiveDoor() {
       </group>
 
       <Html
-        position={[0, 2.95, -14.55]}
+        position={[0, 2, -14.55]}
         center
         distanceFactor={5}
         style={{

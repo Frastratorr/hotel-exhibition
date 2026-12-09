@@ -1,12 +1,13 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
-import { PointerLockControls } from "@react-three/drei";
+import FirstPersonControls from "./player/FirstPersonControls";
 import { Physics } from "@react-three/rapier";
 import HotelCorridor from "./corridor/HotelCorridor";
 import ArchiveHall from "./archive/ArchiveHall";
+import ArchiveMenu from "./archive/menu/ArchiveMenu";
 import Room from "./rooms/Room";
 import Player from "./player/Player";
 import { INTERACTION_CONFIG } from "./interaction/interaction.config";
@@ -14,6 +15,9 @@ import {
   INITIAL_SCENE_REGISTRY,
   getPublishedScenes,
 } from "./scene-system/SceneRegistry";
+import { usePerformance } from "./performance/usePerformance";
+import PerformanceMonitor from "./performance/PerformanceMonitor";
+import PerformanceOverlay from "./performance/PerformanceOverlay";
 
 function HotelLighting({
   isRoomActive,
@@ -34,6 +38,12 @@ function HotelLighting({
 export default function HotelScene() {
   const [activeSceneId, setActiveSceneId] = useState<string | null>(null);
   const [isArchiveActive, setIsArchiveActive] = useState(false);
+  const [isArchiveMenuOpen, setIsArchiveMenuOpen] = useState(false);
+
+  const exitPendingRef = useRef(false);
+  const exitFrameRef = useRef<number | null>(null);
+
+  const { profile } = usePerformance();
 
   const scenes = useMemo(
     () => getPublishedScenes(INITIAL_SCENE_REGISTRY),
@@ -53,6 +63,12 @@ export default function HotelScene() {
 
       if (!sceneExists) return;
 
+      if (exitFrameRef.current !== null) {
+        cancelAnimationFrame(exitFrameRef.current);
+        exitFrameRef.current = null;
+      }
+
+      exitPendingRef.current = false;
       setActiveSceneId(customEvent.detail.sceneId);
     };
 
@@ -63,12 +79,21 @@ export default function HotelScene() {
       }>;
 
       if (activeSceneId !== customEvent.detail.sceneId) return;
+      if (exitPendingRef.current) return;
+
+      exitPendingRef.current = true;
 
       window.dispatchEvent(
         new CustomEvent(INTERACTION_CONFIG.events.returnToCorridor)
       );
 
-      setActiveSceneId(null);
+      requestAnimationFrame(() => {
+        exitFrameRef.current = requestAnimationFrame(() => {
+          setActiveSceneId(null);
+          exitPendingRef.current = false;
+          exitFrameRef.current = null;
+        });
+      });
     };
 
     const handleEnterArchive = () => {
@@ -77,6 +102,15 @@ export default function HotelScene() {
 
     const handleExitArchive = () => {
       setIsArchiveActive(false);
+      setIsArchiveMenuOpen(false);
+    };
+
+    const handleMenuState = (event: Event) => {
+      const customEvent = event as CustomEvent<{
+        open: boolean;
+      }>;
+
+      setIsArchiveMenuOpen(customEvent.detail.open);
     };
 
     window.addEventListener(
@@ -99,6 +133,11 @@ export default function HotelScene() {
       handleExitArchive
     );
 
+    window.addEventListener(
+      "archive-menu-state",
+      handleMenuState
+    );
+
     return () => {
       window.removeEventListener(
         INTERACTION_CONFIG.events.enterScene,
@@ -119,44 +158,68 @@ export default function HotelScene() {
         INTERACTION_CONFIG.events.exitArchive,
         handleExitArchive
       );
+
+      window.removeEventListener(
+        "archive-menu-state",
+        handleMenuState
+      );
+
+      if (exitFrameRef.current !== null) {
+        cancelAnimationFrame(exitFrameRef.current);
+        exitFrameRef.current = null;
+      }
     };
   }, [activeSceneId, scenes]);
 
   return (
-    <Canvas
-      shadows
-      camera={{
-        position: [0, 2, 12],
-        fov: 75,
-        near: 0.1,
-        far: 100,
-      }}
-    >
-      <color attach="background" args={["#100b08"]} />
+    <>
+      <Canvas
+        shadows={profile.shadows}
+        dpr={profile.dpr}
+        camera={{
+          position: [0, 2, 12],
+          fov: 75,
+          near: 0.1,
+          far: 100,
+        }}
+      >
+        <color attach="background" args={["#100b08"]} />
 
-      <HotelLighting isRoomActive={activeSceneId !== null} />
+        <PerformanceMonitor />
 
-      <Physics gravity={[0, -9.81, 0]}>
-        {!isArchiveActive && activeSceneId === null && <HotelCorridor />}
+        <HotelLighting isRoomActive={activeSceneId !== null} />
 
-        {isArchiveActive && (
-          <group position={[0, 0, -25]}>
-            <ArchiveHall />
-          </group>
-        )}
+        <Physics
+          gravity={[0, -9.81, 0]}
+          timeStep={1 / 60}
+          interpolate
+        >
+          {!isArchiveActive && activeSceneId === null && (
+            <HotelCorridor />
+          )}
 
-        {scenes.map((scene) => (
-          <Room
-            key={scene.id}
-            config={scene}
-            isActive={activeSceneId === scene.id}
-          />
-        ))}
+          {isArchiveActive && (
+            <group position={[0, 0, -25]}>
+              <ArchiveHall />
+            </group>
+          )}
 
-        <Player />
-      </Physics>
+          {scenes.map((scene) => (
+            <Room
+              key={scene.id}
+              config={scene}
+              isActive={activeSceneId === scene.id}
+            />
+          ))}
 
-      <PointerLockControls />
-    </Canvas>
+          <Player />
+        </Physics>
+
+        <FirstPersonControls enabled={!isArchiveMenuOpen} />
+      </Canvas>
+
+      <PerformanceOverlay />
+      <ArchiveMenu />
+    </>
   );
 }

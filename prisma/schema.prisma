@@ -16,4 +16,21 @@ model User {
   image        String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+  scenes       Scene[]
+}
+
+model Scene {
+  id          String   @id @default(cuid())
+  title       String
+  description String   @default("")
+  modelUrl    String
+  doorId      String?  @unique
+  status      String   @default("draft")
+  authorId    String
+  author      User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([authorId])
+  @@index([status])
 }

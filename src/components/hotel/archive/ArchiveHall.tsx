@@ -4,6 +4,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
+import ArchiveDesk from "./desk/ArchiveDesk";
+import ArchiveDeskInteraction from "./desk/ArchiveDeskInteraction";
 import * as THREE from "three";
 
 function Bookshelf({ position }: { position: [number, number, number] }) {
@@ -167,6 +169,7 @@ function ArchiveEntryDoor() {
 
   const leftDoor = useRef<THREE.Group>(null);
   const rightDoor = useRef<THREE.Group>(null);
+  const cameraWorldPosition = useRef(new THREE.Vector3());
 
   const [isOpen, setIsOpen] = useState(false);
   const [isNear, setIsNear] = useState(false);
@@ -204,9 +207,11 @@ function ArchiveEntryDoor() {
   }, []);
 
   useFrame((_, delta) => {
+    camera.getWorldPosition(cameraWorldPosition.current);
+
     const distance = Math.sqrt(
-      camera.position.x ** 2 +
-      (camera.position.z + 16.18) ** 2
+      cameraWorldPosition.current.x ** 2 +
+      (cameraWorldPosition.current.z + 16.18) ** 2
     );
 
     const near = distance < 3;
@@ -293,26 +298,17 @@ function ArchiveEntryDoor() {
       <group position={[0, 1.5, -0.34]} visible={isNear}>
         <mesh position={[-1.03, 0, 0]}>
           <boxGeometry args={[0.045, 3.05, 0.045]} />
-          <meshBasicMaterial
-            color="#ffffff"
-            toneMapped={false}
-          />
+          <meshBasicMaterial color="#ffffff" toneMapped={false} />
         </mesh>
 
         <mesh position={[1.03, 0, 0]}>
           <boxGeometry args={[0.045, 3.05, 0.045]} />
-          <meshBasicMaterial
-            color="#ffffff"
-            toneMapped={false}
-          />
+          <meshBasicMaterial color="#ffffff" toneMapped={false} />
         </mesh>
 
         <mesh position={[0, 1.5, 0]}>
           <boxGeometry args={[2.1, 0.045, 0.045]} />
-          <meshBasicMaterial
-            color="#ffffff"
-            toneMapped={false}
-          />
+          <meshBasicMaterial color="#ffffff" toneMapped={false} />
         </mesh>
       </group>
 
@@ -325,7 +321,7 @@ function ArchiveEntryDoor() {
 
       {isNear && (
         <Html
-          position={[0, 3.35, -0.45]}
+          position={[0, 2.3, -0.45]}
           center
           distanceFactor={6}
           style={{
@@ -417,6 +413,9 @@ export default function ArchiveHall() {
         <boxGeometry args={[4.7, 0.02, 11.7]} />
         <meshStandardMaterial color="#6a3030" roughness={0.9} />
       </mesh>
+
+      <ArchiveDesk />
+      <ArchiveDeskInteraction />
 
       {bookshelfPositions.map((position, index) => (
         <Bookshelf key={index} position={position} />

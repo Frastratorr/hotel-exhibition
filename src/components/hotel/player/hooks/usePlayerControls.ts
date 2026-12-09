@@ -6,6 +6,7 @@ export type PlayerKeys = {
   backward: boolean;
   left: boolean;
   right: boolean;
+  interact: boolean;
 };
 
 export function usePlayerControls() {
@@ -14,12 +15,13 @@ export function usePlayerControls() {
     backward: false,
     left: false,
     right: false,
+    interact: false,
   });
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (
-        ["KeyW", "KeyA", "KeyS", "KeyD"].includes(event.code)
+        ["KeyW", "KeyA", "KeyS", "KeyD", "KeyE"].includes(event.code)
       ) {
         event.preventDefault();
       }
@@ -28,6 +30,7 @@ export function usePlayerControls() {
       if (event.code === "KeyS") keys.current.backward = true;
       if (event.code === "KeyA") keys.current.left = true;
       if (event.code === "KeyD") keys.current.right = true;
+      if (event.code === "KeyE") keys.current.interact = true;
     };
 
     const handleKeyUp = (event: KeyboardEvent) => {
@@ -35,6 +38,7 @@ export function usePlayerControls() {
       if (event.code === "KeyS") keys.current.backward = false;
       if (event.code === "KeyA") keys.current.left = false;
       if (event.code === "KeyD") keys.current.right = false;
+      if (event.code === "KeyE") keys.current.interact = false;
     };
 
     const handleBlur = () => {
@@ -43,6 +47,7 @@ export function usePlayerControls() {
         backward: false,
         left: false,
         right: false,
+        interact: false,
       };
     };
 

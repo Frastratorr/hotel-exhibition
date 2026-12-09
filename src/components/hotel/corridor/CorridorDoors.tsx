@@ -17,7 +17,6 @@ export default function CorridorDoors() {
 
   const { width } = CORRIDOR_CONFIG.dimensions;
   const {
-    positions,
     width: doorWidth,
     height,
     frame,
@@ -73,6 +72,9 @@ export default function CorridorDoors() {
       if (event.code !== "KeyE" || event.repeat) return;
 
       const id = selectedDoorRef.current;
+
+      console.log("E pressed, selected door:", id);
+
       if (!id) return;
 
       setOpenedDoors((current) => ({
@@ -92,6 +94,9 @@ export default function CorridorDoors() {
     let closestId: string | null = null;
     let closestDistance = 1.8;
 
+    const cameraWorldPosition = new THREE.Vector3();
+    camera.getWorldPosition(cameraWorldPosition);
+
     doorAssignments.forEach((door) => {
       const side = door.side === "left" ? -1 : 1;
       const position = door.position[2];
@@ -99,8 +104,8 @@ export default function CorridorDoors() {
       const doorX = side * (width / 2 - 0.18);
 
       const distance = Math.hypot(
-        camera.position.x - doorX,
-        camera.position.z - position
+        cameraWorldPosition.x - doorX,
+        cameraWorldPosition.z - position
       );
 
       if (distance < closestDistance) {

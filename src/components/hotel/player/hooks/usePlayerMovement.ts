@@ -1,10 +1,8 @@
 
-import { useFrame, useThree } from "@react-three/fiber";
+import { useBeforePhysicsStep } from "@react-three/rapier";
 import { useRef } from "react";
 import type { RefObject } from "react";
-import {
-  useRapier,
-} from "@react-three/rapier";
+import { useRapier } from "@react-three/rapier";
 import type {
   RapierCollider,
   RapierRigidBody,
@@ -21,6 +19,7 @@ type CharacterController = ReturnType<
 type Props = {
   bodyRef: RefObject<RapierRigidBody | null>;
   colliderRef: RefObject<RapierCollider | null>;
+  cameraRef: RefObject<THREE.PerspectiveCamera | null>;
   controllerRef: RefObject<CharacterController | null>;
   keys: RefObject<PlayerKeys>;
   openedDoors: RefObject<Record<string, boolean>>;
@@ -31,57 +30,68 @@ type Props = {
   ) => boolean;
 };
 
+const PHYSICS_STEP = 1 / 60;
+
 export function usePlayerMovement({
   bodyRef,
   colliderRef,
+  cameraRef,
   controllerRef,
   keys,
   openedDoors,
   archiveDoorOpen,
   checkEntry,
 }: Props) {
-  const { camera } = useThree();
+  const { world } = useRapier();
 
   const forward = useRef(new THREE.Vector3());
   const right = useRef(new THREE.Vector3());
   const movement = useRef(new THREE.Vector3());
 
-  useFrame((_, delta) => {
+  useBeforePhysicsStep(() => {
     const body = bodyRef.current;
     const collider = colliderRef.current;
     const controller = controllerRef.current;
+    const camera = cameraRef.current;
 
-    if (!body || !collider || !controller) return;
+    if (!body || !collider || !controller || !camera) return;
 
     const position = body.translation();
     const move = movement.current.set(0, 0, 0);
 
     camera.getWorldDirection(forward.current);
     forward.current.y = 0;
-    forward.current.normalize();
+
+    if (forward.current.lengthSq() > 0) {
+      forward.current.normalize();
+    }
 
     right.current
       .crossVectors(forward.current, camera.up)
       .normalize();
 
-    if (keys.current.forward) move.add(forward.current);
-    if (keys.current.backward) move.sub(forward.current);
-    if (keys.current.right) move.add(right.current);
-    if (keys.current.left) move.sub(right.current);
-
-    if (move.lengthSq() === 0) {
-      camera.position.set(
-        position.x,
-        position.y + 1,
-        position.z
-      );
-      return;
+    if (keys.current.forward) {
+      move.add(forward.current);
     }
+
+    if (keys.current.backward) {
+      move.sub(forward.current);
+    }
+
+    if (keys.current.right) {
+      move.add(right.current);
+    }
+
+    if (keys.current.left) {
+      move.sub(right.current);
+    }
+
+    if (move.lengthSq() === 0) return;
 
     move.normalize();
 
     const distance =
-      PLAYER_CONFIG.movement.speed * Math.min(delta, 0.05);
+      PLAYER_CONFIG.movement.speed * PHYSICS_STEP;
 
     const resolved = resolvePlayerMovement(
       {
@@ -124,13 +134,5 @@ export function usePlayerMovement({
     if (didTransition) return;
 
     body.setNextKinematicTranslation(nextPosition);
-
-    camera.position.set(
-      nextPosition.x,
-      nextPosition.y + 1,
-      nextPosition.z
-    );
   });
-
-  return { camera };
 }
