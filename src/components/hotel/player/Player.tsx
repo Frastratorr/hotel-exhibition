@@ -17,8 +17,19 @@ import { PLAYER_CONFIG } from "./player.config";
 import { usePlayerControls } from "./hooks/usePlayerControls";
 import { usePlayerMovement } from "./hooks/usePlayerMovement";
 import { usePlayerTransitions } from "./hooks/usePlayerTransitions";
+import type { RegisteredScene } from "../scene-system/SceneRegistry";
 
-export default function Player() {
+type PlayerProps = {
+  scenes: RegisteredScene[];
+  activeSceneId: string | null;
+  sceneDoorOpen: boolean;
+};
+
+export default function Player({
+  scenes,
+  activeSceneId,
+  sceneDoorOpen,
+}: PlayerProps) {
   const { world } = useRapier();
 
   const bodyRef = useRef<RapierRigidBody>(null);
@@ -38,6 +49,7 @@ export default function Player() {
   } = usePlayerTransitions({
     bodyRef,
     keys,
+    scenes,
   });
 
   useEffect(() => {
@@ -60,6 +72,9 @@ export default function Player() {
     keys,
     openedDoors,
     archiveDoorOpen,
+    sceneDoorOpen,
+    scenes,
+    isSceneActive: activeSceneId !== null,
     checkEntry,
   });
 

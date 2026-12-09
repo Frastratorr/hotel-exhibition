@@ -16,6 +16,17 @@ type User = {
   createdAt: string;
 };
 
+type Scene = {
+  id: string;
+  title: string;
+  description: string;
+  modelUrl: string;
+  doorId: string | null;
+  status: "draft" | "published" | "disabled";
+  createdAt: string;
+  updatedAt: string;
+};
+
 type CropArea = {
   x: number;
   y: number;
@@ -37,11 +48,49 @@ export default function ProfilePage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  const [scenes, setScenes] = useState<Scene[]>([]);
+  const [scenesLoading, setScenesLoading] = useState(true);
+  const [sceneError, setSceneError] = useState("");
+  const [sceneSuccess, setSceneSuccess] = useState("");
+  const [busySceneId, setBusySceneId] = useState<string | null>(null);
+
   const [cropImage, setCropImage] = useState<string | null>(null);
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] =
     useState<CropArea | null>(null);
+
+  const loadScenes = useCallback(async () => {
+    setScenesLoading(true);
+    setSceneError("");
+
+    try {
+      const response = await fetch("/api/scenes", {
+        cache: "no-store",
+      });
+
+      if (response.status === 401) {
+        router.replace("/login");
+        return;
+      }
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to load exhibitions.");
+      }
+
+      setScenes(data.scenes || []);
+    } catch (err) {
+      setSceneError(
+        err instanceof Error
+          ? err.message
+          : "Unable to load exhibitions."
+      );
+    } finally {
+      setScenesLoading(false);
+    }
+  }, [router]);
 
   useEffect(() => {
     let active = true;
@@ -84,6 +133,10 @@ export default function ProfilePage() {
       active = false;
     };
   }, [router]);
+
+  useEffect(() => {
+    loadScenes();
+  }, [loadScenes]);
 
   const onCropComplete = useCallback(
     (_: CropArea, croppedArea: CropArea) => {
@@ -252,6 +305,46 @@ export default function ProfilePage() {
     }
   }
 
+  async function changeSceneStatus(scene: Scene) {
+    const action =
+      scene.status === "published" ? "unpublish" : "publish";
+
+    setBusySceneId(scene.id);
+    setSceneError("");
+    setSceneSuccess("");
+
+    try {
+      const response = await fetch(
+        `/api/scenes/${scene.id}/${action}`,
+        {
+          method: "POST",
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to update exhibition.");
+      }
+
+      setSceneSuccess(
+        action === "publish"
+          ? "Exhibition published successfully."
+          : "Exhibition unpublished successfully."
+      );
+
+      await loadScenes();
+    } catch (err) {
+      setSceneError(
+        err instanceof Error
+          ? err.message
+          : "Unable to update exhibition."
+      );
+    } finally {
+      setBusySceneId(null);
+    }
+  }
+
   function cancelEditing() {
     setName(user?.name || "");
     setEditing(false);
@@ -275,6 +368,10 @@ export default function ProfilePage() {
         year: "numeric",
       })
     : "";
+
+  const publishedCount = scenes.filter(
+    (scene) => scene.status === "published"
+  ).length;
 
   if (loading) {
     return (
@@ -431,14 +528,106 @@ export default function ProfilePage() {
           {success && <p className={styles.formSuccess}>{success}</p>}
         </section>
 
-        <section className={styles.activity}>
-          <div>
-            <span className={styles.eyebrow}>YOUR COLLECTION</span>
-            <h2>My Exhibitions</h2>
-            <p>Your published and saved exhibitions will appear here.</p>
+        <section className={styles.exhibitions}>
+          <div className={styles.exhibitionsHeading}>
+            <div>
+              <span className={styles.eyebrow}>YOUR COLLECTION</span>
+              <h2>My Exhibitions</h2>
+              <p>
+                {scenes.length} exhibitions · {publishedCount} published
+              </p>
+            </div>
+
+            <Link href="/create" className={styles.createButton}>
+              CREATE EXHIBITION
+            </Link>
           </div>
 
-          <span className={styles.comingSoon}>COMING SOON</span>
+          {sceneError && (
+            <p className={styles.formError}>{sceneError}</p>
+          )}
+
+          {sceneSuccess && (
+            <p className={styles.formSuccess}>{sceneSuccess}</p>
+          )}
+
+          {scenesLoading ? (
+            <p className={styles.collectionMessage}>
+              LOADING EXHIBITIONS...
+            </p>
+          ) : scenes.length === 0 ? (
+            <div className={styles.emptyCollection}>
+              <span className={styles.emptyMark}>H</span>
+              <h3>Your collection is empty</h3>
+              <p>
+                Create your first exhibition and it will appear here.
+              </p>
+              <Link href="/create" className={styles.createButton}>
+                CREATE YOUR FIRST EXHIBITION
+              </Link>
+            </div>
+          ) : (
+            <div className={styles.sceneList}>
+              {scenes.map((scene) => (
+                <article className={styles.sceneCard} key={scene.id}>
+                  <div className={styles.sceneInfo}>
+                    <div className={styles.sceneTitleRow}>
+                      <h3>{scene.title}</h3>
+                      <span
+                        className={
+                          scene.status === "published"
+                            ? styles.publishedStatus
+                            : styles.draftStatus
+                        }
+                      >
+                        {scene.status.toUpperCase()}
+                      </span>
+                    </div>
+
+                    <p>
+                      {scene.description || "No description provided."}
+                    </p>
+
+                    <span className={styles.sceneMeta}>
+                      ID: {scene.id}
+                    </span>
+
+                    {scene.status === "published" && scene.doorId && (
+                      <span className={styles.sceneMeta}>
+                        ASSIGNED DOOR: {scene.doorId}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className={styles.sceneActions}>
+                    <Link
+                      href={`/edit/${scene.id}`}
+                      className={styles.editSceneButton}
+                    >
+                      EDIT
+                    </Link>
+
+                    <button
+                      type="button"
+                      className={
+                        scene.status === "published"
+                          ? styles.unpublishButton
+                          : styles.publishButton
+                      }
+                      onClick={() => changeSceneStatus(scene)}
+                      disabled={busySceneId !== null}
+                    >
+                      {busySceneId === scene.id
+                        ? "PLEASE WAIT..."
+                        : scene.status === "published"
+                          ? "UNPUBLISH"
+                          : "PUBLISH"}
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
 
         <div className={styles.actions}>

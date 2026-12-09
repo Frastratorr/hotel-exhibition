@@ -9,6 +9,7 @@ import type {
 } from "@react-three/rapier";
 import * as THREE from "three";
 import { PLAYER_CONFIG } from "../player.config";
+import type { RegisteredScene } from "../../scene-system/SceneRegistry";
 import type { PlayerKeys } from "./usePlayerControls";
 import { resolvePlayerMovement } from "./usePlayerCollision";
 
@@ -24,6 +25,9 @@ type Props = {
   keys: RefObject<PlayerKeys>;
   openedDoors: RefObject<Record<string, boolean>>;
   archiveDoorOpen: RefObject<boolean>;
+  sceneDoorOpen: boolean;
+  scenes: RegisteredScene[];
+  isSceneActive: boolean;
   checkEntry: (
     current: { x: number; z: number },
     next: { x: number; z: number }
@@ -40,6 +44,9 @@ export function usePlayerMovement({
   keys,
   openedDoors,
   archiveDoorOpen,
+  sceneDoorOpen,
+  scenes,
+  isSceneActive,
   checkEntry,
 }: Props) {
   const { world } = useRapier();
@@ -93,18 +100,25 @@ export function usePlayerMovement({
     const distance =
       PLAYER_CONFIG.movement.speed * PHYSICS_STEP;
 
-    const resolved = resolvePlayerMovement(
-      {
-        x: position.x,
-        z: position.z,
-      },
-      {
-        x: move.x * distance,
-        z: move.z * distance,
-      },
-      openedDoors.current,
-      archiveDoorOpen.current
-    );
+    const resolved = isSceneActive
+      ? {
+          x: move.x * distance,
+          z: move.z * distance,
+        }
+      : resolvePlayerMovement(
+          {
+            x: position.x,
+            z: position.z,
+          },
+          {
+            x: move.x * distance,
+            z: move.z * distance,
+          },
+          openedDoors.current,
+          scenes,
+          archiveDoorOpen.current,
+          sceneDoorOpen
+        );
 
     controller.computeColliderMovement(collider, {
       x: resolved.x,
@@ -120,18 +134,20 @@ export function usePlayerMovement({
       z: position.z + corrected.z,
     };
 
-    const didTransition = checkEntry(
-      {
-        x: position.x,
-        z: position.z,
-      },
-      {
-        x: nextPosition.x,
-        z: nextPosition.z,
-      }
-    );
+    if (!isSceneActive) {
+      const didTransition = checkEntry(
+        {
+          x: position.x,
+          z: position.z,
+        },
+        {
+          x: nextPosition.x,
+          z: nextPosition.z,
+        }
+      );
 
-    if (didTransition) return;
+      if (didTransition) return;
+    }
 
     body.setNextKinematicTranslation(nextPosition);
   });

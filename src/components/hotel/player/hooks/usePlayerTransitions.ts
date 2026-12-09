@@ -5,23 +5,30 @@ import type { RefObject } from "react";
 import type { PlayerKeys } from "./usePlayerControls";
 import { PLAYER_CONFIG } from "../player.config";
 import { INTERACTION_CONFIG } from "../../interaction/interaction.config";
-import {
-  INITIAL_SCENE_REGISTRY,
-  getSceneByDoor,
-} from "../../scene-system/SceneRegistry";
+import type { RegisteredScene } from "../../scene-system/SceneRegistry";
 import { INITIAL_DOOR_REGISTRY } from "../../scene-system/DoorRegistry";
 
 type Props = {
   bodyRef: RefObject<RapierRigidBody | null>;
   keys: RefObject<PlayerKeys>;
+  scenes: RegisteredScene[];
 };
 
-export function usePlayerTransitions({ bodyRef, keys }: Props) {
+export function usePlayerTransitions({
+  bodyRef,
+  keys,
+  scenes,
+}: Props) {
   const openedDoors = useRef<Record<string, boolean>>({});
   const archiveDoorOpen = useRef(false);
 
   const enteredScene = useRef(false);
   const enteredArchive = useRef(false);
+  const returnToArchive = useRef(false);
+
+  const returnPosition = useRef({
+    ...PLAYER_CONFIG.interaction.returnPosition,
+  });
 
   const resetKeys = () => {
     keys.current = {
@@ -59,12 +66,43 @@ export function usePlayerTransitions({ bodyRef, keys }: Props) {
           y: number;
           z: number;
         };
+        returnToArchive?: boolean;
       }>;
 
-      const spawn = customEvent.detail.spawn;
+      const { doorId, spawn } = customEvent.detail;
       const body = bodyRef.current;
 
       if (!spawn || !body) return;
+
+      if (customEvent.detail.returnToArchive) {
+        returnPosition.current = {
+          x: 0,
+          y: 1,
+          z: -31.5,
+        };
+
+        returnToArchive.current = true;
+      } else {
+        const door = INITIAL_DOOR_REGISTRY.find(
+          (item) => item.id === doorId
+        );
+
+        if (door) {
+          const corridorOffset = 1.3;
+
+          returnPosition.current = {
+            x:
+              door.position[0] +
+              (door.side === "right"
+                ? -corridorOffset
+                : corridorOffset),
+            y: 1,
+            z: door.position[2],
+          };
+        }
+
+        returnToArchive.current = false;
+      }
 
       body.setTranslation(spawn, true);
       resetKeys();
@@ -75,13 +113,24 @@ export function usePlayerTransitions({ bodyRef, keys }: Props) {
 
       if (!body) return;
 
-      const spawn = PLAYER_CONFIG.interaction.returnPosition;
+      const shouldReturnToArchive = returnToArchive.current;
 
-      body.setTranslation(spawn, true);
+      body.setTranslation(returnPosition.current, true);
       resetKeys();
 
       enteredScene.current = false;
-      enteredArchive.current = false;
+
+      if (!shouldReturnToArchive) {
+        enteredArchive.current = false;
+      }
+
+      returnToArchive.current = false;
+
+      if (shouldReturnToArchive) {
+        window.dispatchEvent(
+          new CustomEvent(INTERACTION_CONFIG.events.enterArchive)
+        );
+      }
     };
 
     window.addEventListener(
@@ -124,9 +173,10 @@ export function usePlayerTransitions({ bodyRef, keys }: Props) {
     const radius = PLAYER_CONFIG.movement.radius;
 
     for (const door of INITIAL_DOOR_REGISTRY) {
-      const scene = getSceneByDoor(
-        INITIAL_SCENE_REGISTRY,
-        door.id
+      const scene = scenes.find(
+        (item) =>
+          item.doorId === door.id &&
+          item.status === "published"
       );
 
       if (!scene || !openedDoors.current[door.id]) continue;

@@ -3,6 +3,9 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import ArchiveCatalog from "./ArchiveCatalog";
+import ArchiveCreate from "./ArchiveCreate";
+import type { CSSProperties } from "react";
 
 export default function ArchiveMenu() {
   const [isOpen, setIsOpen] = useState(false);
@@ -81,7 +84,7 @@ export default function ArchiveMenu() {
       <div
         style={{
           position: "relative",
-          transform: "translateY(-120px)",
+          transform: "translateY(-10px)",
           width: "min(680px, 90vw)",
           minHeight: "360px",
           maxHeight: "calc(100vh - 40px)",
@@ -96,7 +99,13 @@ export default function ArchiveMenu() {
       >
         <div style={{ display: "flex", justifyContent: "space-between" }}>
           <div>
-            <div style={{ color: "#b58a4d", fontSize: "11px", letterSpacing: "3px" }}>
+            <div
+              style={{
+                color: "#b58a4d",
+                fontSize: "11px",
+                letterSpacing: "3px",
+              }}
+            >
               HOTEL EXHIBITION
             </div>
 
@@ -139,56 +148,14 @@ export default function ArchiveMenu() {
           </button>
         </div>
 
-        {activeTab === "explore" ? (
-          <div style={{ padding: "35px 0" }}>
-            <h3 style={{ fontSize: "18px", fontWeight: 400 }}>
-              Explore exhibitions
-            </h3>
-
-            <p style={{ color: "#a99a88", fontSize: "13px", lineHeight: 1.7 }}>
-              Discover rooms and exhibitions created by the community.
-            </p>
-
-            <p style={{ color: "#80603a", fontSize: "11px", letterSpacing: "1px", marginTop: "35px" }}>
-              EXHIBITION CATALOGUE WILL APPEAR HERE
-            </p>
-          </div>
-        ) : (
-          <div style={{ padding: "35px 0" }}>
-            <h3 style={{ fontSize: "18px", fontWeight: 400 }}>
-              Create an exhibition
-            </h3>
-
-            <p style={{ color: "#a99a88", fontSize: "13px", lineHeight: 1.7 }}>
-              Prepare your own space and add it to the hotel archive.
-            </p>
-
-            <button
-              onClick={() => {
-                keepCursorFree();
-                window.location.assign("/create");
-              }}
-              style={{
-                marginTop: "20px",
-                background: "#80603a",
-                border: "1px solid #c19a5c",
-                color: "#fff1d8",
-                padding: "12px 20px",
-                cursor: "pointer",
-                letterSpacing: "1px",
-              }}
-            >
-              CREATE PROJECT →
-            </button>
-          </div>
-        )}
+        {activeTab === "explore" ? <ArchiveCatalog /> : <ArchiveCreate />}
       </div>
     </div>,
     document.body
   );
 }
 
-const buttonStyle: React.CSSProperties = {
+const buttonStyle: CSSProperties = {
   background: "transparent",
   border: "1px solid #80603a",
   color: "#eee5d7",
@@ -197,7 +164,7 @@ const buttonStyle: React.CSSProperties = {
   height: "36px",
 };
 
-function tabStyle(active: boolean): React.CSSProperties {
+function tabStyle(active: boolean): CSSProperties {
   return {
     background: "transparent",
     border: "none",

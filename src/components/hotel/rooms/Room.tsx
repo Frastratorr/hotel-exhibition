@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
 import { useHotelGLTF } from "@/lib/useHotelGLTF";
@@ -12,6 +12,7 @@ import { normalizeScene } from "../scene-system/SceneNormalizer";
 import { detectEntry } from "../scene-system/EntryDetector";
 import { calculateScenePlacement } from "../scene-system/ScenePlacement";
 import { createSceneLighting } from "../scene-system/SceneLighting";
+import { createSceneCollisions } from "../scene-system/SceneCollision";
 import {
   getScenePlacementOptions,
   type RegisteredScene,
@@ -30,6 +31,8 @@ export default function Room({ config, isActive }: RoomProps) {
   const promptRef = useRef<HTMLDivElement | null>(null);
   const activeRef = useRef(isActive);
   const nearExitRef = useRef(false);
+
+  const [collisionEnabled, setCollisionEnabled] = useState(true);
 
   const cameraWorldPosition = useMemo(
     () => new THREE.Vector3(),
@@ -68,6 +71,12 @@ export default function Room({ config, isActive }: RoomProps) {
       normalized,
       entry,
       placementOptions
+    );
+
+    const collisions = createSceneCollisions(
+      analysis,
+      normalized,
+      placement
     );
 
     normalized.scene.updateMatrixWorld(true);
@@ -202,6 +211,7 @@ export default function Room({ config, isActive }: RoomProps) {
       walls,
       entryWall,
       lighting,
+      collisions,
     };
   }, [scene, config]);
 
@@ -210,6 +220,7 @@ export default function Room({ config, isActive }: RoomProps) {
 
     if (!isActive) {
       nearExitRef.current = false;
+      setCollisionEnabled(true);
 
       if (promptRef.current) {
         promptRef.current.style.opacity = "0";
@@ -219,11 +230,28 @@ export default function Room({ config, isActive }: RoomProps) {
   }, [isActive]);
 
   useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent("hotel-collision-status", {
+        detail: {
+          active: isActive,
+          enabled: collisionEnabled,
+        },
+      })
+    );
+  }, [isActive, collisionEnabled]);
+
+  useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (!activeRef.current || event.repeat) return;
+
+      if (event.code === "KeyC") {
+        event.preventDefault();
+        setCollisionEnabled((current) => !current);
+        return;
+      }
+
       if (
         event.code !== "KeyE" ||
-        event.repeat ||
-        !activeRef.current ||
         !nearExitRef.current
       ) {
         return;
@@ -274,7 +302,7 @@ export default function Room({ config, isActive }: RoomProps) {
         <>
           <RigidBody
             type="fixed"
-            colliders="trimesh"
+            colliders={false}
             userData={{ sceneId: config.id }}
           >
             <primitive
@@ -287,12 +315,25 @@ export default function Room({ config, isActive }: RoomProps) {
           <RigidBody type="fixed" colliders={false}>
             {result.walls.map((wall, index) => (
               <CuboidCollider
-                key={index}
+                key={`wall-${index}`}
                 position={wall.position}
                 args={wall.args}
               />
             ))}
           </RigidBody>
+
+          {collisionEnabled && (
+            <RigidBody type="fixed" colliders={false}>
+              {result.collisions.map((collider) => (
+                <CuboidCollider
+                  key={collider.id}
+                  position={collider.position}
+                  args={collider.args}
+                  rotation={collider.rotation}
+                />
+              ))}
+            </RigidBody>
+          )}
         </>
       )}
 

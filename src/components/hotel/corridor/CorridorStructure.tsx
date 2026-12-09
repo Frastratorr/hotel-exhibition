@@ -1,5 +1,6 @@
 
 import { CORRIDOR_CONFIG } from "./corridor.config";
+import { INITIAL_DOOR_REGISTRY } from "../scene-system/DoorRegistry";
 
 export default function CorridorStructure() {
   const { width, length, wallHeight, ceilingHeight } =
@@ -7,14 +8,41 @@ export default function CorridorStructure() {
 
   const openingWidth = CORRIDOR_CONFIG.doors.width;
   const openingHeight = CORRIDOR_CONFIG.doors.height;
-  const segmentLength = (length - openingWidth) / 2;
-  const segmentOffset = (length + openingWidth) / 4;
 
   const archiveWidth = 2;
   const archiveHeight = 3;
   const archiveWallZ = -length / 2 + 0.1;
   const archiveWallThickness = 0.2;
   const sideWidth = (width - archiveWidth) / 2;
+
+  const sortedDoorPositions = [...new Set(
+    INITIAL_DOOR_REGISTRY.map((door) => door.position[2])
+  )].sort((a, b) => a - b);
+
+  const wallSegments: { start: number; end: number }[] = [];
+
+  let currentStart = -length / 2;
+
+  sortedDoorPositions.forEach((position) => {
+    const openingStart = position - openingWidth / 2;
+    const openingEnd = position + openingWidth / 2;
+
+    if (openingStart > currentStart) {
+      wallSegments.push({
+        start: currentStart,
+        end: openingStart,
+      });
+    }
+
+    currentStart = openingEnd;
+  });
+
+  if (currentStart < length / 2) {
+    wallSegments.push({
+      start: currentStart,
+      end: length / 2,
+    });
+  }
 
   return (
     <group>
@@ -35,46 +63,54 @@ export default function CorridorStructure() {
         />
       </mesh>
 
-      <mesh position={[-width / 2, wallHeight / 2, 0]}>
-        <boxGeometry args={[0.2, wallHeight, length]} />
-        <meshStandardMaterial
-          color={CORRIDOR_CONFIG.materials.walls}
-          roughness={0.9}
-        />
-      </mesh>
-
       {[-1, 1].map((side) => (
-        <mesh
-          key={side}
-          position={[
-            width / 2,
-            wallHeight / 2,
-            side * segmentOffset,
-          ]}
-        >
-          <boxGeometry args={[0.2, wallHeight, segmentLength]} />
-          <meshStandardMaterial
-            color={CORRIDOR_CONFIG.materials.walls}
-            roughness={0.9}
-          />
-        </mesh>
-      ))}
+        <group key={side}>
+          {wallSegments.map((segment, index) => {
+            const segmentLength = segment.end - segment.start;
+            const segmentCenter = (segment.start + segment.end) / 2;
 
-      <mesh
-        position={[
-          width / 2,
-          openingHeight + (wallHeight - openingHeight) / 2,
-          0,
-        ]}
-      >
-        <boxGeometry
-          args={[0.2, wallHeight - openingHeight, openingWidth]}
-        />
-        <meshStandardMaterial
-          color={CORRIDOR_CONFIG.materials.walls}
-          roughness={0.9}
-        />
-      </mesh>
+            return (
+              <mesh
+                key={`${side}-segment-${index}`}
+                position={[
+                  side * (width / 2),
+                  wallHeight / 2,
+                  segmentCenter,
+                ]}
+              >
+                <boxGeometry args={[0.2, wallHeight, segmentLength]} />
+                <meshStandardMaterial
+                  color={CORRIDOR_CONFIG.materials.walls}
+                  roughness={0.9}
+                />
+              </mesh>
+            );
+          })}
+
+          {sortedDoorPositions.map((position) => (
+            <mesh
+              key={`${side}-door-${position}`}
+              position={[
+                side * (width / 2),
+                openingHeight + (wallHeight - openingHeight) / 2,
+                position,
+              ]}
+            >
+              <boxGeometry
+                args={[
+                  0.2,
+                  wallHeight - openingHeight,
+                  openingWidth,
+                ]}
+              />
+              <meshStandardMaterial
+                color={CORRIDOR_CONFIG.materials.walls}
+                roughness={0.9}
+              />
+            </mesh>
+          ))}
+        </group>
+      ))}
 
       {[-1, 1].map((side) => (
         <mesh

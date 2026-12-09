@@ -6,14 +6,19 @@ import WallSconces from "./WallSconces";
 import CeilingDetails from "./CeilingDetails";
 import CorridorCarpet from "./CorridorCarpet";
 import SceneArchiveDoor from "./SceneArchiveDoor";
+import type { RegisteredScene } from "../scene-system/SceneRegistry";
 
-export default function HotelCorridor() {
+type HotelCorridorProps = {
+  scenes: RegisteredScene[];
+};
+
+export default function HotelCorridor({ scenes }: HotelCorridorProps) {
   return (
     <group>
       <CorridorStructure />
       <CorridorCarpet />
       <WallPanels />
-      <CorridorDoors />
+      <CorridorDoors scenes={scenes} />
       <SceneArchiveDoor />
       <WallSconces />
       <CeilingDetails />

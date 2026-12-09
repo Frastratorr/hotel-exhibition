@@ -21,26 +21,7 @@ export type SceneRegistry = {
 };
 
 export const INITIAL_SCENE_REGISTRY: SceneRegistry = {
-  scenes: [
-    {
-      id: "gallery-001",
-      title: "First Gallery",
-      creatorId: "system",
-      modelUrl: "/models/Room.glb",
-      doorId: "DR-R-003",
-      targetSize: 10,
-      status: "published",
-    },
-    {
-      id: "gallery-002",
-      title: "Second Gallery",
-      creatorId: "system",
-      modelUrl: "/models/Room.glb",
-      doorId: "DR-L-003",
-      targetSize: 10,
-      status: "published",
-    },
-  ],
+  scenes: [],
 };
 
 export function getPublishedScenes(

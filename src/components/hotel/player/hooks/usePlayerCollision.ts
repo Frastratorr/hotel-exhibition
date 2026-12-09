@@ -3,10 +3,7 @@ import * as THREE from "three";
 import { PLAYER_CONFIG } from "../player.config";
 import { CORRIDOR_CONFIG } from "../../corridor/corridor.config";
 import { INITIAL_DOOR_REGISTRY } from "../../scene-system/DoorRegistry";
-import {
-  INITIAL_SCENE_REGISTRY,
-  getSceneByDoor,
-} from "../../scene-system/SceneRegistry";
+import type { RegisteredScene } from "../../scene-system/SceneRegistry";
 
 export type PlayerPosition = {
   x: number;
@@ -20,9 +17,9 @@ export type PlayerMovement = {
 
 function canPassDoor(
   side: "left" | "right",
-  x: number,
   z: number,
-  openedDoors: Record<string, boolean>
+  openedDoors: Record<string, boolean>,
+  scenes: RegisteredScene[]
 ) {
   const radius = PLAYER_CONFIG.movement.radius;
   const halfWidth = CORRIDOR_CONFIG.doors.width / 2 - radius;
@@ -30,9 +27,10 @@ function canPassDoor(
   return INITIAL_DOOR_REGISTRY.some((door) => {
     if (door.side !== side) return false;
 
-    const scene = getSceneByDoor(
-      INITIAL_SCENE_REGISTRY,
-      door.id
+    const scene = scenes.find(
+      (item) =>
+        item.doorId === door.id &&
+        item.status === "published"
     );
 
     if (!scene || !openedDoors[door.id]) return false;
@@ -45,7 +43,9 @@ export function resolvePlayerMovement(
   position: PlayerPosition,
   movement: PlayerMovement,
   openedDoors: Record<string, boolean>,
-  archiveDoorOpen = false
+  scenes: RegisteredScene[],
+  archiveDoorOpen = false,
+  sceneDoorOpen = false
 ): PlayerMovement {
   const radius = PLAYER_CONFIG.movement.radius;
   const corridor = PLAYER_CONFIG.corridor;
@@ -62,7 +62,14 @@ export function resolvePlayerMovement(
   if (isInArchive) {
     const archiveMinX = -6.65 + radius;
     const archiveMaxX = 6.65 - radius;
-    const archiveMinZ = -33.65 + radius;
+
+    const insideSceneDoorway =
+      Math.abs(targetX) <= 1 - radius;
+
+    const archiveMinZ =
+      sceneDoorOpen && insideSceneDoorway
+        ? -100
+        : -33.65 + radius;
 
     const doorHalfWidth = 1 - radius;
     const doorPlaneZ = -16.18;
@@ -113,16 +120,16 @@ export function resolvePlayerMovement(
 
   const insideRightDoor = canPassDoor(
     "right",
-    targetX,
     targetZ,
-    openedDoors
+    openedDoors,
+    scenes
   );
 
   const insideLeftDoor = canPassDoor(
     "left",
-    targetX,
     targetZ,
-    openedDoors
+    openedDoors,
+    scenes
   );
 
   const maxX = insideRightDoor

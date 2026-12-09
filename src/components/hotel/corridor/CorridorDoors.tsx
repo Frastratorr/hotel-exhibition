@@ -7,12 +7,13 @@ import { Html } from "@react-three/drei";
 import * as THREE from "three";
 import { CORRIDOR_CONFIG } from "./corridor.config";
 import { INITIAL_DOOR_REGISTRY } from "../scene-system/DoorRegistry";
-import {
-  INITIAL_SCENE_REGISTRY,
-  getSceneByDoor,
-} from "../scene-system/SceneRegistry";
+import type { RegisteredScene } from "../scene-system/SceneRegistry";
 
-export default function CorridorDoors() {
+type CorridorDoorsProps = {
+  scenes: RegisteredScene[];
+};
+
+export default function CorridorDoors({ scenes }: CorridorDoorsProps) {
   const { camera } = useThree();
 
   const { width } = CORRIDOR_CONFIG.dimensions;
@@ -45,9 +46,13 @@ export default function CorridorDoors() {
     () =>
       INITIAL_DOOR_REGISTRY.map((door) => ({
         ...door,
-        scene: getSceneByDoor(INITIAL_SCENE_REGISTRY, door.id),
+        scene: scenes.find(
+          (scene) =>
+            scene.doorId === door.id &&
+            scene.status === "published"
+        ),
       })),
-    []
+    [scenes]
   );
 
   useEffect(() => {
@@ -73,9 +78,11 @@ export default function CorridorDoors() {
 
       const id = selectedDoorRef.current;
 
-      console.log("E pressed, selected door:", id);
-
       if (!id) return;
+
+      const door = doorAssignments.find((item) => item.id === id);
+
+      if (!door?.scene) return;
 
       setOpenedDoors((current) => ({
         ...current,
@@ -88,7 +95,7 @@ export default function CorridorDoors() {
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, []);
+  }, [doorAssignments]);
 
   useFrame((_, delta) => {
     let closestId: string | null = null;
@@ -108,7 +115,7 @@ export default function CorridorDoors() {
         cameraWorldPosition.z - position
       );
 
-      if (distance < closestDistance) {
+      if (door.scene && distance < closestDistance) {
         closestDistance = distance;
         closestId = id;
       }
@@ -293,20 +300,22 @@ export default function CorridorDoors() {
                   textAlign: "center",
                 }}
               >
-                <div>
-                  PRESS E TO {openedDoors[id] ? "CLOSE" : "OPEN"}
-                </div>
-
                 {scene && (
-                  <div
-                    style={{
-                      marginTop: "5px",
-                      color: "#d5b47a",
-                      fontSize: "8px",
-                    }}
-                  >
-                    {scene.title.toUpperCase()}
-                  </div>
+                  <>
+                    <div>
+                      PRESS E TO {openedDoors[id] ? "CLOSE" : "OPEN"}
+                    </div>
+
+                    <div
+                      style={{
+                        marginTop: "5px",
+                        color: "#d5b47a",
+                        fontSize: "8px",
+                      }}
+                    >
+                      {scene.title.toUpperCase()}
+                    </div>
+                  </>
                 )}
               </div>
             </Html>

@@ -1,6 +1,8 @@
 
 import * as THREE from "three";
 
+const LIGHT_INTENSITY_MULTIPLIER = 0.05;
+
 type SceneLightData = {
   type: "spot" | "point" | "directional";
   position: THREE.Vector3;
@@ -64,7 +66,7 @@ function readLight(
     position,
     direction,
     color: light.color.clone(),
-    intensity: light.intensity,
+    intensity: light.intensity * LIGHT_INTENSITY_MULTIPLIER,
     distance: 0,
     decay: 0,
     castShadow: light.castShadow,
