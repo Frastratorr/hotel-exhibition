@@ -40,21 +40,10 @@ export default function Room({ config, isActive }: RoomProps) {
   );
 
   const result = useMemo(() => {
-    const clone = scene.clone(true);
+    const analysis = analyzeScene(scene);
+    const entry = detectEntry(scene, analysis);
 
-    clone.traverse((object) => {
-      if (object instanceof THREE.Mesh) {
-        object.castShadow = true;
-        object.receiveShadow = true;
-      }
-    });
-
-    clone.updateMatrixWorld(true);
-
-    const analysis = analyzeScene(clone);
-    const entry = detectEntry(clone, analysis);
-
-    const normalized = normalizeScene(clone, analysis, {
+    const normalized = normalizeScene(scene, analysis, {
       targetSize: config.targetSize,
       alignToFloor: true,
       centerHorizontally: true,

@@ -9,6 +9,8 @@ export type SceneStatus = "draft" | "published" | "disabled";
 export type RegisteredScene = {
   id: string;
   title: string;
+  description: string;
+  tags: string[];
   creatorId: string;
   modelUrl: string;
   doorId: string;

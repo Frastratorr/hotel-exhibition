@@ -18,6 +18,8 @@ export default function ExhibitionDetails({
   onBack,
   onSelect,
 }: ExhibitionDetailsProps) {
+  const tags = Array.isArray(scene.tags) ? scene.tags : [];
+
   return (
     <div style={containerStyle}>
       <button onClick={onBack} style={backButtonStyle}>
@@ -30,16 +32,33 @@ export default function ExhibitionDetails({
         <h3 style={titleStyle}>{scene.title}</h3>
 
         <p style={descriptionStyle}>
-          Community exhibition hosted in the Hotel Exhibition archive.
+          {scene.description || "Community exhibition hosted in the Hotel Exhibition archive."}
         </p>
+
+        <div style={tagsSectionStyle}>
+          <span style={tagsLabelStyle}>EXHIBITION TAGS</span>
+
+          {tags.length > 0 ? (
+            <div style={tagsContainerStyle}>
+              {tags.map((tag) => (
+                <span key={tag} style={tagStyle}>
+                  {tag}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <span style={emptyTagsStyle}>NO TAGS</span>
+          )}
+        </div>
       </div>
 
       <div style={previewContainerStyle}>
         {scene.modelUrl ? (
-          <ScenePreview 
-            url={scene.modelUrl} 
+          <ScenePreview
+            url={scene.modelUrl}
             height={420}
-            autoRotate />
+            autoRotate
+          />
         ) : (
           <div style={previewPlaceholderStyle}>
             PREVIEW UNAVAILABLE
@@ -123,6 +142,41 @@ const descriptionStyle: CSSProperties = {
   fontSize: "12px",
   lineHeight: 1.7,
   margin: 0,
+};
+
+const tagsSectionStyle: CSSProperties = {
+  marginTop: "18px",
+};
+
+const tagsLabelStyle: CSSProperties = {
+  display: "block",
+  color: "#80603a",
+  fontSize: "8px",
+  letterSpacing: "1.5px",
+  marginBottom: "9px",
+};
+
+const tagsContainerStyle: CSSProperties = {
+  display: "flex",
+  flexWrap: "wrap",
+  gap: "7px",
+};
+
+const tagStyle: CSSProperties = {
+  padding: "6px 10px",
+  border: "1px solid #60472e",
+  background: "rgba(181, 138, 77, 0.08)",
+  color: "#c19a5c",
+  fontSize: "9px",
+  letterSpacing: "0.8px",
+  textTransform: "uppercase",
+  overflowWrap: "anywhere",
+};
+
+const emptyTagsStyle: CSSProperties = {
+  color: "#8f8171",
+  fontSize: "10px",
+  letterSpacing: "1px",
 };
 
 const previewContainerStyle: CSSProperties = {

@@ -4,7 +4,12 @@
 import { useEffect, useMemo, useState } from "react";
 import type { RegisteredScene } from "../../../scene-system/SceneRegistry";
 
-export function useExhibitions(search: string) {
+export type ExhibitionSort = "default" | "az" | "za";
+
+export function useExhibitions(
+  search: string,
+  sort: ExhibitionSort = "default"
+) {
   const [scenes, setScenes] = useState<RegisteredScene[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -32,8 +37,8 @@ export function useExhibitions(search: string) {
             : [];
 
         if (!cancelled) {
-          setScenes(
-            result.filter(
+          const normalizedScenes = result
+            .filter(
               (scene: RegisteredScene) =>
                 scene &&
                 typeof scene.id === "string" &&
@@ -41,7 +46,21 @@ export function useExhibitions(search: string) {
                 typeof scene.creatorId === "string" &&
                 scene.status === "published"
             )
-          );
+            .map((scene: RegisteredScene) => ({
+              ...scene,
+              description: scene.description ?? "",
+              tags: Array.isArray(scene.tags)
+                ? scene.tags
+                    .filter(
+                      (tag): tag is string =>
+                        typeof tag === "string"
+                    )
+                    .map((tag) => tag.trim().toLowerCase())
+                    .filter(Boolean)
+                : [],
+            }));
+
+          setScenes(normalizedScenes);
         }
       } catch {
         if (!cancelled) {
@@ -64,14 +83,34 @@ export function useExhibitions(search: string) {
   const filteredScenes = useMemo(() => {
     const query = search.trim().toLowerCase();
 
-    if (!query) return scenes;
+    let result = scenes.filter((scene) => {
+      const searchableValues = [
+        scene.title,
+        scene.description ?? "",
+        scene.id,
+        scene.creatorId,
+        ...(scene.tags ?? []),
+      ];
 
-    return scenes.filter((scene) =>
-      [scene.title, scene.id, scene.creatorId].some((value) =>
+      return searchableValues.some((value) =>
         value.toLowerCase().includes(query)
-      )
-    );
-  }, [scenes, search]);
+      );
+    });
+
+    if (sort === "az") {
+      result = [...result].sort((a, b) =>
+        a.title.localeCompare(b.title)
+      );
+    }
+
+    if (sort === "za") {
+      result = [...result].sort((a, b) =>
+        b.title.localeCompare(a.title)
+      );
+    }
+
+    return result;
+  }, [scenes, search, sort]);
 
   return {
     scenes,

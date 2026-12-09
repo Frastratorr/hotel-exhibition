@@ -796,3 +796,33 @@ main {
     gap: 16px;
   }
 }
+
+
+@media (max-width: 560px) {
+  .exhibition-card {
+    flex-direction: column;
+  }
+
+  .exhibition-card > button:first-child {
+    width: 100% !important;
+  }
+
+  .exhibition-card > button:first-child > div:first-child {
+    width: 100%;
+  }
+}
+
+
+@media (max-width: 560px) {
+  .exhibition-details-preview {
+    height: 280px;
+  }
+
+  .exhibition-details-preview > div {
+    height: 280px !important;
+  }
+
+  .exhibition-details-metadata {
+    grid-template-columns: 1fr !important;
+  }
+}

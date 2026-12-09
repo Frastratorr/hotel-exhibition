@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Cropper from "react-easy-crop";
@@ -13,6 +12,7 @@ type User = {
   name: string | null;
   email: string;
   image: string | null;
+  bio: string;
   createdAt: string;
 };
 
@@ -20,12 +20,17 @@ type Scene = {
   id: string;
   title: string;
   description: string;
+  tags: string[];
   modelUrl: string;
   doorId: string | null;
   status: "draft" | "published" | "disabled";
   createdAt: string;
   updatedAt: string;
 };
+
+type SceneFilter = "all" | "published" | "draft" | "disabled";
+
+type SceneSort = "newest" | "oldest" | "az" | "za";
 
 type CropArea = {
   x: number;
@@ -48,11 +53,20 @@ export default function ProfilePage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  const [editingBio, setEditingBio] = useState(false);
+  const [bio, setBio] = useState("");
+  const [savingBio, setSavingBio] = useState(false);
+  const [bioError, setBioError] = useState("");
+  const [bioSuccess, setBioSuccess] = useState("");
+
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [scenesLoading, setScenesLoading] = useState(true);
   const [sceneError, setSceneError] = useState("");
   const [sceneSuccess, setSceneSuccess] = useState("");
   const [busySceneId, setBusySceneId] = useState<string | null>(null);
+  const [sceneFilter, setSceneFilter] = useState<SceneFilter>("all");
+  const [sceneSort, setSceneSort] = useState<SceneSort>("newest");
+  const [sceneSearch, setSceneSearch] = useState("");
 
   const [cropImage, setCropImage] = useState<string | null>(null);
   const [crop, setCrop] = useState({ x: 0, y: 0 });
@@ -80,7 +94,12 @@ export default function ProfilePage() {
         throw new Error(data.error || "Unable to load exhibitions.");
       }
 
-      setScenes(data.scenes || []);
+      setScenes(
+        (data.scenes || []).map((scene: Scene) => ({
+          ...scene,
+          tags: Array.isArray(scene.tags) ? scene.tags : [],
+        }))
+      );
     } catch (err) {
       setSceneError(
         err instanceof Error
@@ -113,8 +132,12 @@ export default function ProfilePage() {
         const data = await response.json();
 
         if (active) {
-          setUser(data.user);
+          setUser({
+            ...data.user,
+            bio: data.user.bio ?? "",
+          });
           setName(data.user.name || "");
+          setBio(data.user.bio || "");
         }
       } catch {
         if (active) {
@@ -223,7 +246,15 @@ export default function ProfilePage() {
         throw new Error(data.error || "Unable to save avatar.");
       }
 
-      setUser(data.user);
+      setUser((current) =>
+        current
+          ? {
+              ...current,
+              ...data.user,
+            }
+          : current
+      );
+
       setCropImage(null);
 
       await update();
@@ -305,6 +336,64 @@ export default function ProfilePage() {
     }
   }
 
+  async function saveBio() {
+    setBioError("");
+    setBioSuccess("");
+
+    const trimmedBio = bio.trim();
+
+    if (trimmedBio.length > 500) {
+      setBioError("Biography must be 500 characters or less.");
+      return;
+    }
+
+    if (trimmedBio === (user?.bio || "")) {
+      setEditingBio(false);
+      return;
+    }
+
+    setSavingBio(true);
+
+    try {
+      const response = await fetch("/api/me", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          bio: trimmedBio,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to update biography.");
+      }
+
+      setUser((current) =>
+        current
+          ? {
+              ...current,
+              bio: data.user.bio ?? "",
+            }
+          : current
+      );
+
+      setBio(data.user.bio || "");
+      setEditingBio(false);
+      setBioSuccess("Your biography has been updated.");
+    } catch (err) {
+      setBioError(
+        err instanceof Error
+          ? err.message
+          : "Unable to update biography."
+      );
+    } finally {
+      setSavingBio(false);
+    }
+  }
+
   async function changeSceneStatus(scene: Scene) {
     const action =
       scene.status === "published" ? "unpublish" : "publish";
@@ -352,6 +441,13 @@ export default function ProfilePage() {
     setSuccess("");
   }
 
+  function cancelBioEditing() {
+    setBio(user?.bio || "");
+    setEditingBio(false);
+    setBioError("");
+    setBioSuccess("");
+  }
+
   function closeCropper() {
     if (uploadingAvatar) return;
 
@@ -372,6 +468,64 @@ export default function ProfilePage() {
   const publishedCount = scenes.filter(
     (scene) => scene.status === "published"
   ).length;
+
+  const filterCounts: Record<SceneFilter, number> = {
+    all: scenes.length,
+    published: scenes.filter((scene) => scene.status === "published").length,
+    draft: scenes.filter((scene) => scene.status === "draft").length,
+    disabled: scenes.filter((scene) => scene.status === "disabled").length,
+  };
+
+  const filteredScenes = useMemo(() => {
+    const query = sceneSearch.trim().toLowerCase();
+
+    let result = scenes.filter((scene) => {
+      const matchesStatus =
+        sceneFilter === "all" || scene.status === sceneFilter;
+
+      const matchesSearch = scene.title
+        .toLowerCase()
+        .includes(query);
+
+      return matchesStatus && matchesSearch;
+    });
+
+    result = [...result];
+
+    if (sceneSort === "newest") {
+      result.sort(
+        (a, b) =>
+          new Date(b.createdAt).getTime() -
+          new Date(a.createdAt).getTime()
+      );
+    }
+
+    if (sceneSort === "oldest") {
+      result.sort(
+        (a, b) =>
+          new Date(a.createdAt).getTime() -
+          new Date(b.createdAt).getTime()
+      );
+    }
+
+    if (sceneSort === "az") {
+      result.sort((a, b) =>
+        a.title.localeCompare(b.title, "en", {
+          sensitivity: "base",
+        })
+      );
+    }
+
+    if (sceneSort === "za") {
+      result.sort((a, b) =>
+        b.title.localeCompare(a.title, "en", {
+          sensitivity: "base",
+        })
+      );
+    }
+
+    return result;
+  }, [scenes, sceneFilter, sceneSearch, sceneSort]);
 
   if (loading) {
     return (
@@ -528,6 +682,76 @@ export default function ProfilePage() {
           {success && <p className={styles.formSuccess}>{success}</p>}
         </section>
 
+        <section className={styles.bioSection}>
+          <div className={styles.bioHeading}>
+            <div>
+              <span className={styles.eyebrow}>ABOUT YOU</span>
+              <h2>Biography</h2>
+            </div>
+
+            {!editingBio && (
+              <button
+                type="button"
+                className={styles.editButton}
+                onClick={() => {
+                  setBio(user.bio || "");
+                  setEditingBio(true);
+                  setBioError("");
+                  setBioSuccess("");
+                }}
+              >
+                EDIT BIO
+              </button>
+            )}
+          </div>
+
+          {editingBio ? (
+            <>
+              <textarea
+                className={styles.bioInput}
+                value={bio}
+                onChange={(event) => setBio(event.target.value)}
+                maxLength={500}
+                placeholder="Tell something about yourself..."
+                disabled={savingBio}
+              />
+
+              <div className={styles.bioFooter}>
+                <span className={styles.bioCounter}>
+                  {bio.length}/500
+                </span>
+
+                <div className={styles.editActions}>
+                  <button
+                    type="button"
+                    className={styles.saveButton}
+                    onClick={saveBio}
+                    disabled={savingBio}
+                  >
+                    {savingBio ? "SAVING..." : "SAVE BIO"}
+                  </button>
+
+                  <button
+                    type="button"
+                    className={styles.cancelButton}
+                    onClick={cancelBioEditing}
+                    disabled={savingBio}
+                  >
+                    CANCEL
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <p className={styles.bioText}>
+              {user.bio || "No biography added yet."}
+            </p>
+          )}
+
+          {bioError && <p className={styles.formError}>{bioError}</p>}
+          {bioSuccess && <p className={styles.formSuccess}>{bioSuccess}</p>}
+        </section>
+
         <section className={styles.exhibitions}>
           <div className={styles.exhibitionsHeading}>
             <div>
@@ -551,6 +775,76 @@ export default function ProfilePage() {
             <p className={styles.formSuccess}>{sceneSuccess}</p>
           )}
 
+          {!scenesLoading && scenes.length > 0 && (
+            <>
+              <div className={styles.sceneFilters}>
+                {(
+                  [
+                    ["all", "ALL"],
+                    ["published", "PUBLISHED"],
+                    ["draft", "DRAFT"],
+                    ["disabled", "DISABLED"],
+                  ] as const
+                ).map(([filter, label]) => (
+                  <button
+                    key={filter}
+                    type="button"
+                    className={
+                      sceneFilter === filter
+                        ? styles.sceneFilterActive
+                        : styles.sceneFilter
+                    }
+                    onClick={() => setSceneFilter(filter)}
+                  >
+                    {label}
+                    <span>{filterCounts[filter]}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className={styles.sceneTools}>
+                <div className={styles.sceneSearchWrap}>
+                  <span className={styles.sceneSearchIcon}>⌕</span>
+                  <input
+                    className={styles.sceneSearch}
+                    type="search"
+                    value={sceneSearch}
+                    onChange={(event) => setSceneSearch(event.target.value)}
+                    placeholder="Search by exhibition title..."
+                    aria-label="Search exhibitions by title"
+                  />
+                  {sceneSearch && (
+                    <button
+                      type="button"
+                      className={styles.clearSearch}
+                      onClick={() => setSceneSearch("")}
+                      aria-label="Clear search"
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+
+                <div className={styles.sceneSortWrap}>
+                  <label htmlFor="scene-sort">SORT BY</label>
+                  <select
+                    id="scene-sort"
+                    className={styles.sceneSort}
+                    value={sceneSort}
+                    onChange={(event) =>
+                      setSceneSort(event.target.value as SceneSort)
+                    }
+                  >
+                    <option value="newest">NEWEST</option>
+                    <option value="oldest">OLDEST</option>
+                    <option value="az">A–Z</option>
+                    <option value="za">Z–A</option>
+                  </select>
+                </div>
+              </div>
+            </>
+          )}
+
           {scenesLoading ? (
             <p className={styles.collectionMessage}>
               LOADING EXHIBITIONS...
@@ -566,9 +860,16 @@ export default function ProfilePage() {
                 CREATE YOUR FIRST EXHIBITION
               </Link>
             </div>
+          ) : filteredScenes.length === 0 ? (
+            <div className={styles.emptyCollection}>
+              <h3>No exhibitions found</h3>
+              <p>
+                Try another search term or change the selected status.
+              </p>
+            </div>
           ) : (
             <div className={styles.sceneList}>
-              {scenes.map((scene) => (
+              {filteredScenes.map((scene) => (
                 <article className={styles.sceneCard} key={scene.id}>
                   <div className={styles.sceneInfo}>
                     <div className={styles.sceneTitleRow}>
@@ -587,6 +888,27 @@ export default function ProfilePage() {
                     <p>
                       {scene.description || "No description provided."}
                     </p>
+
+                    <div className={styles.sceneTags}>
+                      <span className={styles.sceneTagsLabel}>TAGS</span>
+
+                      {scene.tags.length > 0 ? (
+                        <div className={styles.sceneTagsList}>
+                          {scene.tags.map((tag) => (
+                            <span
+                              className={styles.sceneTag}
+                              key={tag}
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className={styles.noSceneTags}>
+                          NO TAGS
+                        </span>
+                      )}
+                    </div>
 
                     <span className={styles.sceneMeta}>
                       ID: {scene.id}

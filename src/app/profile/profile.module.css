@@ -814,3 +814,299 @@
     width: 100%;
   }
 }
+
+.sceneTags {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 16px;
+}
+
+.sceneTagsLabel {
+  color: #b89a68;
+  font-size: 9px;
+  letter-spacing: 0.18em;
+}
+
+.sceneTagsList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.sceneTag {
+  padding: 6px 10px;
+  border: 1px solid rgba(185, 146, 87, 0.35);
+  background: rgba(185, 146, 87, 0.08);
+  color: #d7c09a;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+.noSceneTags {
+  color: #74695c;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+
+.sceneFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 28px 0 22px;
+}
+
+.sceneFilter,
+.sceneFilterActive {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid rgba(185, 146, 87, 0.3);
+  background: transparent;
+  color: #a99b89;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.sceneFilter span,
+.sceneFilterActive span {
+  color: #c3a477;
+  font-size: 10px;
+}
+
+.sceneFilter:hover {
+  border-color: #b89a68;
+  color: #eee5d7;
+}
+
+.sceneFilterActive {
+  border-color: #b89a68;
+  background: rgba(185, 146, 87, 0.13);
+  color: #eee5d7;
+}
+
+.bioSection {
+  margin-top: 35px;
+  padding: 30px;
+  border: 1px solid rgba(185, 146, 87, 0.2);
+  background: rgba(37, 27, 19, 0.3);
+}
+
+.bioHeading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 22px;
+}
+
+.bioHeading h2 {
+  margin: 12px 0 0;
+  color: #e3d8c8;
+  font-family: Georgia, serif;
+  font-size: 27px;
+  font-weight: 400;
+}
+
+.bioText {
+  margin: 0;
+  color: #c8bda9;
+  font-size: 13px;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.bioInput {
+  display: block;
+  width: 100%;
+  min-height: 150px;
+  padding: 15px;
+  resize: vertical;
+  border: 1px solid rgba(215, 183, 131, 0.35);
+  border-radius: 2px;
+  outline: none;
+  background: rgba(255, 255, 255, 0.035);
+  color: #e8dfd0;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.8;
+  transition: border-color 0.25s ease, background 0.25s ease;
+}
+
+.bioInput:focus {
+  border-color: #d7b783;
+  background: rgba(215, 183, 131, 0.06);
+}
+
+.bioInput::placeholder {
+  color: #756858;
+}
+
+.bioFooter {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+}
+
+.bioFooter .editActions {
+  margin-top: 16px;
+}
+
+.bioCounter {
+  color: #756858;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+
+.sceneTools {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  margin: 0 0 25px;
+}
+
+.sceneSearchWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+
+.sceneSearchIcon {
+  position: absolute;
+  left: 14px;
+  color: #b89a68;
+  font-size: 21px;
+  pointer-events: none;
+}
+
+.sceneSearch {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 42px;
+  border: 1px solid rgba(185, 146, 87, 0.3);
+  border-radius: 2px;
+  outline: none;
+  background: rgba(16, 13, 10, 0.55);
+  color: #e8dfd0;
+  font: inherit;
+  font-size: 11px;
+  transition: border-color 0.25s ease, background 0.25s ease;
+}
+
+.sceneSearch:focus {
+  border-color: #b89a68;
+  background: rgba(215, 183, 131, 0.045);
+}
+
+.sceneSearch::placeholder {
+  color: #756858;
+}
+
+.clearSearch {
+  position: absolute;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border: none;
+  background: transparent;
+  color: #b89a68;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.sceneSortWrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.sceneSortWrap label {
+  color: #b89a68;
+  font-size: 9px;
+  letter-spacing: 0.15em;
+}
+
+.sceneSort {
+  height: 44px;
+  min-width: 135px;
+  padding: 0 32px 0 12px;
+  border: 1px solid rgba(185, 146, 87, 0.3);
+  border-radius: 2px;
+  outline: none;
+  background: #17110d;
+  color: #d7c09a;
+  font: inherit;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+
+.sceneSort:focus {
+  border-color: #b89a68;
+}
+
+.sceneSort option {
+  background: #17110d;
+  color: #e8dfd0;
+}
+
+@media (max-width: 650px) {
+  .bioSection {
+    padding: 24px;
+  }
+
+  .sceneTools {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .sceneSortWrap {
+    justify-content: space-between;
+  }
+
+  .sceneSort {
+    flex: 1;
+  }
+}
+
+@media (max-width: 420px) {
+  .bioSection {
+    padding: 18px;
+  }
+
+  .bioHeading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .bioFooter {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .bioFooter .editActions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .sceneSortWrap {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .sceneSort {
+    width: 100%;
+  }
+}

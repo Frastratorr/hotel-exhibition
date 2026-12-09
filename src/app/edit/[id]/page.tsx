@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState, Suspense } from "react";
+import type { CSSProperties } from "react";
 import { useSession } from "next-auth/react";
 import { useParams, useRouter } from "next/navigation";
 import { Canvas } from "@react-three/fiber";
@@ -11,12 +12,15 @@ import { upload } from "@vercel/blob/client";
 import styles from "@/app/create/create.module.css";
 
 const MAX_FILE_SIZE = 50 * 1024 * 1024;
+const MAX_TAGS = 8;
+const MAX_TAG_LENGTH = 24;
 
 type Scene = {
   id: string;
   title: string;
   description: string;
   modelUrl: string;
+  tags: string[];
 };
 
 function ModelPreview({ url }: { url: string }) {
@@ -52,6 +56,8 @@ export default function EditPage() {
   const [scene, setScene] = useState<Scene | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
+  const [tagInput, setTagInput] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [loadingScene, setLoadingScene] = useState(true);
@@ -94,6 +100,14 @@ export default function EditPage() {
         setScene(foundScene);
         setTitle(foundScene.title);
         setDescription(foundScene.description);
+        setTags(
+          Array.isArray(foundScene.tags)
+            ? foundScene.tags.filter(
+                (tag: unknown): tag is string =>
+                  typeof tag === "string"
+              )
+            : []
+        );
         setPreviewUrl(foundScene.modelUrl);
       } catch (err) {
         if (!cancelled) {
@@ -124,6 +138,37 @@ export default function EditPage() {
       }
     };
   }, [previewUrl]);
+
+  function addTag() {
+    const newTag = tagInput.trim().toLowerCase();
+
+    if (!newTag) return;
+
+    if (newTag.length > MAX_TAG_LENGTH) {
+      setError(`Tags cannot exceed ${MAX_TAG_LENGTH} characters.`);
+      return;
+    }
+
+    if (tags.includes(newTag)) {
+      setTagInput("");
+      return;
+    }
+
+    if (tags.length >= MAX_TAGS) {
+      setError(`You can add up to ${MAX_TAGS} tags.`);
+      return;
+    }
+
+    setError("");
+    setTags((current) => [...current, newTag]);
+    setTagInput("");
+  }
+
+  function removeTag(tagToRemove: string) {
+    setTags((current) =>
+      current.filter((tag) => tag !== tagToRemove)
+    );
+  }
 
   function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const selectedFile = event.target.files?.[0];
@@ -195,6 +240,7 @@ export default function EditPage() {
           title: title.trim(),
           description: description.trim(),
           modelUrl,
+          tags,
         }),
       });
 
@@ -235,9 +281,7 @@ export default function EditPage() {
         <header className={styles.header}>
           <span className={styles.eyebrow}>HOTEL EXHIBITION / CREATOR</span>
           <h1>Edit exhibition</h1>
-          <p>
-            Update your exhibition details and 3D model.
-          </p>
+          <p>Update your exhibition details and 3D model.</p>
         </header>
 
         <form className={styles.form} onSubmit={handleSubmit}>
@@ -281,6 +325,71 @@ export default function EditPage() {
           <section className={styles.section}>
             <div className={styles.sectionHeader}>
               <span className={styles.number}>02</span>
+              <div>
+                <h2>Exhibition tags</h2>
+                <p>Help visitors discover your exhibition.</p>
+              </div>
+            </div>
+
+            <label className={styles.label} htmlFor="tagInput">
+              Tags
+            </label>
+
+            <div style={tagInputContainerStyle}>
+              <input
+                id="tagInput"
+                className={styles.input}
+                style={tagInputStyle}
+                value={tagInput}
+                onChange={(event) => setTagInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    addTag();
+                  }
+                }}
+                placeholder="e.g. architecture"
+                maxLength={MAX_TAG_LENGTH}
+              />
+
+              <button
+                type="button"
+                onClick={addTag}
+                style={addTagButtonStyle}
+                disabled={!tagInput.trim() || tags.length >= MAX_TAGS}
+              >
+                ADD
+              </button>
+            </div>
+
+            <div style={tagHintStyle}>
+              Up to {MAX_TAGS} tags · Maximum {MAX_TAG_LENGTH} characters each
+            </div>
+
+            <div style={tagsContainerStyle}>
+              {tags.map((tag) => (
+                <span key={tag} style={tagStyle}>
+                  {tag}
+                  <button
+                    type="button"
+                    onClick={() => removeTag(tag)}
+                    style={removeTagButtonStyle}
+                    aria-label={`Remove ${tag}`}
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+
+            {tags.length === 0 && (
+              <p style={emptyTagsStyle}>No tags added yet.</p>
+            )}
+          </section>
+
+          <section className={styles.section}>
+            <div className={styles.sectionHeader}>
+              <span className={styles.number}>03</span>
               <div>
                 <h2>3D model</h2>
                 <p>
@@ -338,3 +447,65 @@ export default function EditPage() {
     </main>
   );
 }
+
+const tagInputContainerStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "stretch",
+  gap: "10px",
+};
+
+const tagInputStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+};
+
+const addTagButtonStyle: CSSProperties = {
+  padding: "0 20px",
+  background: "#80603a",
+  border: "1px solid #c19a5c",
+  color: "#fff1d8",
+  cursor: "pointer",
+  letterSpacing: "1px",
+};
+
+const tagHintStyle: CSSProperties = {
+  marginTop: "9px",
+  color: "#8f8171",
+  fontSize: "11px",
+};
+
+const tagsContainerStyle: CSSProperties = {
+  display: "flex",
+  flexWrap: "wrap",
+  gap: "8px",
+  marginTop: "16px",
+};
+
+const tagStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: "9px",
+  padding: "7px 10px",
+  border: "1px solid #60472e",
+  background: "rgba(181, 138, 77, 0.08)",
+  color: "#c19a5c",
+  fontSize: "11px",
+  letterSpacing: "0.7px",
+  textTransform: "uppercase",
+};
+
+const removeTagButtonStyle: CSSProperties = {
+  padding: 0,
+  border: "none",
+  background: "transparent",
+  color: "#c19a5c",
+  cursor: "pointer",
+  fontSize: "17px",
+  lineHeight: 1,
+};
+
+const emptyTagsStyle: CSSProperties = {
+  color: "#8f8171",
+  fontSize: "12px",
+  marginTop: "14px",
+};

@@ -37,6 +37,19 @@ export async function PATCH(
         ? body.modelUrl.trim()
         : "";
 
+    const rawTags: unknown[] = Array.isArray(body.tags)
+      ? body.tags
+      : [];
+
+    const tags: string[] = Array.from(
+      new Set(
+        rawTags
+          .filter((tag): tag is string => typeof tag === "string")
+          .map((tag) => tag.trim().toLowerCase())
+          .filter((tag) => tag.length > 0 && tag.length <= 24)
+      )
+    ).slice(0, 8);
+
     if (title.length < 2 || title.length > 60) {
       return NextResponse.json(
         { error: "Title must contain between 2 and 60 characters" },
@@ -78,6 +91,7 @@ export async function PATCH(
         title,
         description,
         modelUrl,
+        tags,
       },
     });
 

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { Suspense, useMemo } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Center, Html, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
@@ -66,8 +66,34 @@ export default function ScenePreview({
   height = 170,
   autoRotate = false,
 }: ScenePreviewProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [isVisible, setIsVisible] = useState(false);
+
+  useEffect(() => {
+    const element = containerRef.current;
+
+    if (!element) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsVisible(entry.isIntersecting);
+      },
+      {
+        rootMargin: "200px",
+        threshold: 0,
+      }
+    );
+
+    observer.observe(element);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+
   return (
     <div
+      ref={containerRef}
       style={{
         width: "100%",
         height: `${height}px`,
@@ -78,29 +104,31 @@ export default function ScenePreview({
         boxSizing: "border-box",
       }}
     >
-      <Canvas
-        camera={{ position: [0, 1.5, 5], fov: 40 }}
-        dpr={[1, 1.5]}
-        gl={{ antialias: true, alpha: true }}
-        frameloop={autoRotate ? "always" : "demand"}
-      >
-        <ambientLight intensity={1.2} />
-        <directionalLight position={[3, 5, 4]} intensity={2} />
-        <directionalLight position={[-3, 2, -3]} intensity={0.8} />
+      {isVisible && (
+        <Canvas
+          camera={{ position: [0, 1.5, 5], fov: 40 }}
+          dpr={autoRotate ? [1, 1.5] : 1}
+          gl={{ antialias: true, alpha: true }}
+          frameloop={autoRotate ? "always" : "demand"}
+        >
+          <ambientLight intensity={1.2} />
+          <directionalLight position={[3, 5, 4]} intensity={2} />
+          <directionalLight position={[-3, 2, -3]} intensity={0.8} />
 
-        <Suspense fallback={<PreviewFallback />}>
-          <PreviewModel url={url} />
-        </Suspense>
+          <Suspense fallback={<PreviewFallback />}>
+            <PreviewModel url={url} />
+          </Suspense>
 
-        {autoRotate && (
-          <OrbitControls
-            enablePan={false}
-            enableZoom={false}
-            autoRotate
-            autoRotateSpeed={1.2}
-          />
-        )}
-      </Canvas>
+          {autoRotate && (
+            <OrbitControls
+              enablePan={false}
+              enableZoom={false}
+              autoRotate
+              autoRotateSpeed={1.2}
+            />
+          )}
+        </Canvas>
+      )}
     </div>
   );
 }

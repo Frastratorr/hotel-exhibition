@@ -14,6 +14,8 @@ export async function GET() {
       select: {
         id: true,
         title: true,
+        description: true,
+        tags: true,
         authorId: true,
         modelUrl: true,
         doorId: true,
@@ -28,6 +30,8 @@ export async function GET() {
       scenes: scenes.map((scene) => ({
         id: scene.id,
         title: scene.title,
+        description: scene.description,
+        tags: scene.tags,
         creatorId: scene.authorId,
         modelUrl: scene.modelUrl,
         doorId: scene.doorId,

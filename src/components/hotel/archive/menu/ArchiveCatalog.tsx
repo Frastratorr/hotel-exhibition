@@ -2,16 +2,51 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import ExhibitionCard from "./components/ExhibitionCard";
 import ExhibitionDetails from "./components/ExhibitionDetails";
 import ExhibitionSearch from "./components/ExhibitionSearch";
-import { useExhibitions } from "./hooks/useExhibitions";
+import {
+  useExhibitions,
+  type ExhibitionSort,
+} from "./hooks/useExhibitions";
 import { useExhibitionSelection } from "./hooks/useExhibitionSelection";
 
 export default function ArchiveCatalog() {
   const [search, setSearch] = useState("");
-  const { scenes, filteredScenes, loading, error } = useExhibitions(search);
+  const [sort, setSort] = useState<ExhibitionSort>("default");
+  const [activeTag, setActiveTag] = useState("");
+
+  const {
+    scenes,
+    filteredScenes,
+    loading,
+    error,
+  } = useExhibitions(search, sort);
+
+  const availableTags = useMemo(() => {
+    return Array.from(
+      new Set(
+        scenes.flatMap((scene) =>
+          Array.isArray(scene.tags)
+            ? scene.tags.map((tag) => tag.toLowerCase())
+            : []
+        )
+      )
+    ).sort((a, b) => a.localeCompare(b));
+  }, [scenes]);
+
+  const displayedScenes = useMemo(() => {
+    if (!activeTag) return filteredScenes;
+
+    return filteredScenes.filter((scene) =>
+      Array.isArray(scene.tags)
+        ? scene.tags.some(
+            (tag) => tag.toLowerCase() === activeTag
+          )
+        : false
+    );
+  }, [filteredScenes, activeTag]);
 
   const {
     selectedScene,
@@ -57,10 +92,71 @@ export default function ArchiveCatalog() {
 
       <ExhibitionSearch value={search} onChange={setSearch} />
 
+      <div style={sortContainerStyle}>
+        <span style={sortLabelStyle}>SORT BY</span>
+
+        <select
+          value={sort}
+          onChange={(event) =>
+            setSort(event.target.value as ExhibitionSort)
+          }
+          style={sortSelectStyle}
+        >
+          <option value="default">DEFAULT</option>
+          <option value="az">NAME: A–Z</option>
+          <option value="za">NAME: Z–A</option>
+        </select>
+
+        {(search || activeTag) && (
+          <button
+            onClick={() => {
+              setSearch("");
+              setActiveTag("");
+            }}
+            style={resetButtonStyle}
+          >
+            RESET FILTERS
+          </button>
+        )}
+      </div>
+
+      {availableTags.length > 0 && (
+        <div style={tagFilterContainerStyle}>
+          <span style={tagFilterLabelStyle}>FILTER BY TAG</span>
+
+          <div style={tagListStyle}>
+            <button
+              onClick={() => setActiveTag("")}
+              style={{
+                ...tagButtonStyle,
+                ...(activeTag === "" ? activeTagButtonStyle : {}),
+              }}
+            >
+              ALL
+            </button>
+
+            {availableTags.map((tag) => (
+              <button
+                key={tag}
+                onClick={() =>
+                  setActiveTag(activeTag === tag ? "" : tag)
+                }
+                style={{
+                  ...tagButtonStyle,
+                  ...(activeTag === tag ? activeTagButtonStyle : {}),
+                }}
+              >
+                {tag}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div style={resultsHeaderStyle}>
         <span>ARCHIVE COLLECTION</span>
         <span>
-          {loading ? "LOADING" : `${filteredScenes.length} RESULTS`}
+          {loading ? "LOADING" : `${displayedScenes.length} RESULTS`}
         </span>
       </div>
 
@@ -77,7 +173,7 @@ export default function ArchiveCatalog() {
           <div style={emptyIconStyle}>!</div>
           <p style={errorStyle}>{error}</p>
         </div>
-      ) : filteredScenes.length === 0 ? (
+      ) : displayedScenes.length === 0 ? (
         <div style={emptyStateStyle}>
           <div style={emptyIconStyle}>⌕</div>
           <p style={messageStyle}>
@@ -88,12 +184,14 @@ export default function ArchiveCatalog() {
           <span style={emptyDescriptionStyle}>
             {scenes.length === 0
               ? "Published exhibitions will appear here."
-              : "Try another title, creator ID or exhibition ID."}
+              : activeTag
+                ? `No exhibitions found with the tag "${activeTag}".`
+                : "Try another title, creator ID or exhibition ID."}
           </span>
         </div>
       ) : (
         <div style={catalogStyle}>
-          {filteredScenes.map((scene, index) => (
+          {displayedScenes.map((scene, index) => (
             <ExhibitionCard
               key={scene.id}
               scene={scene}
@@ -182,6 +280,78 @@ const countLabelStyle: CSSProperties = {
   fontSize: "8px",
   letterSpacing: "1.5px",
   marginTop: "7px",
+};
+
+const sortContainerStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "flex-end",
+  flexWrap: "wrap",
+  gap: "12px",
+  marginTop: "14px",
+  marginBottom: "18px",
+};
+
+const sortLabelStyle: CSSProperties = {
+  color: "#80603a",
+  fontSize: "8px",
+  letterSpacing: "1.5px",
+};
+
+const sortSelectStyle: CSSProperties = {
+  background: "#211a14",
+  border: "1px solid #60452e",
+  color: "#c19a5c",
+  padding: "9px 12px",
+  fontSize: "9px",
+  letterSpacing: "1px",
+  outline: "none",
+  cursor: "pointer",
+};
+
+const resetButtonStyle: CSSProperties = {
+  background: "transparent",
+  border: "1px solid #80603a",
+  color: "#c19a5c",
+  padding: "9px 10px",
+  fontSize: "8px",
+  letterSpacing: "1px",
+  cursor: "pointer",
+};
+
+const tagFilterContainerStyle: CSSProperties = {
+  marginBottom: "18px",
+};
+
+const tagFilterLabelStyle: CSSProperties = {
+  display: "block",
+  color: "#80603a",
+  fontSize: "8px",
+  letterSpacing: "1.5px",
+  marginBottom: "10px",
+};
+
+const tagListStyle: CSSProperties = {
+  display: "flex",
+  flexWrap: "wrap",
+  gap: "7px",
+};
+
+const tagButtonStyle: CSSProperties = {
+  padding: "7px 10px",
+  background: "rgba(33, 26, 20, 0.8)",
+  border: "1px solid #60452e",
+  color: "#a99a88",
+  fontSize: "9px",
+  letterSpacing: "0.8px",
+  textTransform: "uppercase",
+  cursor: "pointer",
+};
+
+const activeTagButtonStyle: CSSProperties = {
+  background: "rgba(128, 96, 58, 0.35)",
+  borderColor: "#c19a5c",
+  color: "#fff1d8",
 };
 
 const resultsHeaderStyle: CSSProperties = {

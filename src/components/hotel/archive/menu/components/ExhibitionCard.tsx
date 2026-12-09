@@ -20,8 +20,11 @@ export default function ExhibitionCard({
   onView,
   onSelect,
 }: ExhibitionCardProps) {
+  const tags = Array.isArray(scene.tags) ? scene.tags : [];
+
   return (
     <div
+      className="exhibition-card"
       style={{
         ...sceneCardStyle,
         borderColor: isSelected ? "#b58a4d" : "#493326",
@@ -57,6 +60,22 @@ export default function ExhibitionCard({
         </div>
 
         <h4 style={sceneTitleStyle}>{scene.title}</h4>
+
+        <div style={tagsSectionStyle}>
+          <span style={tagsLabelStyle}>TAGS</span>
+
+          {tags.length > 0 ? (
+            <div style={tagsContainerStyle}>
+              {tags.map((tag) => (
+                <span key={tag} style={tagStyle}>
+                  {tag}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <span style={emptyTagsStyle}>NO TAGS</span>
+          )}
+        </div>
 
         <div style={metadataContainerStyle}>
           <div style={metadataItemStyle}>
@@ -161,9 +180,44 @@ const selectedLabelStyle: CSSProperties = {
 const sceneTitleStyle: CSSProperties = {
   fontSize: "16px",
   fontWeight: 400,
-  margin: "0 0 15px",
+  margin: "0 0 12px",
   color: "#eee5d7",
   overflowWrap: "anywhere",
+};
+
+const tagsSectionStyle: CSSProperties = {
+  marginBottom: "14px",
+};
+
+const tagsLabelStyle: CSSProperties = {
+  display: "block",
+  color: "#80603a",
+  fontSize: "8px",
+  letterSpacing: "1.2px",
+  marginBottom: "7px",
+};
+
+const tagsContainerStyle: CSSProperties = {
+  display: "flex",
+  flexWrap: "wrap",
+  gap: "6px",
+};
+
+const tagStyle: CSSProperties = {
+  padding: "5px 8px",
+  border: "1px solid #60472e",
+  background: "rgba(181, 138, 77, 0.08)",
+  color: "#c19a5c",
+  fontSize: "8px",
+  letterSpacing: "0.8px",
+  textTransform: "uppercase",
+  overflowWrap: "anywhere",
+};
+
+const emptyTagsStyle: CSSProperties = {
+  color: "#8f8171",
+  fontSize: "9px",
+  letterSpacing: "1px",
 };
 
 const metadataContainerStyle: CSSProperties = {

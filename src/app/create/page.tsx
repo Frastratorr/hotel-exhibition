@@ -11,6 +11,8 @@ import { upload } from "@vercel/blob/client";
 import styles from "./create.module.css";
 
 const MAX_FILE_SIZE = 50 * 1024 * 1024;
+const MAX_TAGS = 8;
+const MAX_TAG_LENGTH = 24;
 
 function ModelPreview({ url }: { url: string }) {
   const { scene } = useHotelGLTF(url);
@@ -42,6 +44,8 @@ export default function CreatePage() {
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
+  const [tagInput, setTagInput] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -59,6 +63,31 @@ export default function CreatePage() {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
   }, [previewUrl]);
+
+  function addTag() {
+    const tag = tagInput.trim().toLowerCase();
+
+    if (!tag || tag.length > MAX_TAG_LENGTH) return;
+    if (tags.includes(tag) || tags.length >= MAX_TAGS) return;
+
+    setTags((current) => [...current, tag]);
+    setTagInput("");
+  }
+
+  function removeTag(tagToRemove: string) {
+    setTags((current) =>
+      current.filter((tag) => tag !== tagToRemove)
+    );
+  }
+
+  function handleTagKeyDown(
+    event: React.KeyboardEvent<HTMLInputElement>
+  ) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      addTag();
+    }
+  }
 
   function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const selectedFile = event.target.files?.[0];
@@ -126,6 +155,7 @@ export default function CreatePage() {
           title: title.trim(),
           description: description.trim(),
           modelUrl: blob.url,
+          tags,
         }),
       });
 
@@ -202,6 +232,59 @@ export default function CreatePage() {
             />
             <span className={styles.counter}>
               {description.length}/500
+            </span>
+
+            <label className={styles.label} htmlFor="tags">
+              Tags
+            </label>
+            <div style={{ display: "flex", gap: "8px" }}>
+              <input
+                id="tags"
+                className={styles.input}
+                style={{ flex: 1, minWidth: 0 }}
+                value={tagInput}
+                onChange={(event) =>
+                  setTagInput(event.target.value.slice(0, MAX_TAG_LENGTH))
+                }
+                onKeyDown={handleTagKeyDown}
+                placeholder="Architecture, Sci-Fi, Interior..."
+                maxLength={MAX_TAG_LENGTH}
+                disabled={tags.length >= MAX_TAGS}
+              />
+              <button
+                type="button"
+                className={styles.submit}
+                onClick={addTag}
+                disabled={
+                  !tagInput.trim() ||
+                  tags.length >= MAX_TAGS
+                }
+              >
+                Add
+              </button>
+            </div>
+
+            <div style={{ marginTop: "8px", display: "flex", flexWrap: "wrap", gap: "8px" }}>
+              {tags.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => removeTag(tag)}
+                  style={{
+                    padding: "7px 10px",
+                    color: "#e8d5b5",
+                    background: "#241a12",
+                    border: "1px solid #80603a",
+                    cursor: "pointer",
+                  }}
+                >
+                  {tag} ×
+                </button>
+              ))}
+            </div>
+
+            <span className={styles.counter}>
+              {tags.length}/{MAX_TAGS} tags · Click a tag to remove it
             </span>
           </section>
 
